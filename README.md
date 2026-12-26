@@ -59,9 +59,9 @@ install, use `KEEP=1 pnpm test:install`.
 
 ## Release
 
-Open the "Release" workflow in the Actions of GitHub, choose "Run workflow" on `main`, and give the
-version. It runs the whole CI, publishes both images on GitHub's registry, and a release whose
-installer is tied to those exact images. Both images must be public.
+Each pull request says what it changes for people, with `pnpm changeset`. From there, a "version
+packages" pull request keeps itself up to date: merging it publishes the images and the release. See
+[`.changeset`](.changeset/README.md).
 
 ## License
 
