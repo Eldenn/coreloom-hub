@@ -132,8 +132,9 @@ const install = (app) => engine('POST', '/apps', app).events.at(-1)
 /** Follows redirections, and goes to this machine for any *.localhost, like a browser. */
 async function visit(url) {
   const lookup = (_host, _options, done) => done(null, [{ address: '127.0.0.1', family: 4 }])
+  // A new connection each time: Traefik closes the ones that stay idle while Docker works.
   const response = await new Promise((resolve, reject) => {
-    request(url, { lookup }, resolve).on('error', reject).end()
+    request(url, { lookup, agent: false }, resolve).on('error', reject).end()
   })
   const body = await text(response)
   const { location } = response.headers
