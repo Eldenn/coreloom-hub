@@ -104,12 +104,14 @@ const notes = (secret = 'the-secret-of-notes') => ({
     settings: [
       { key: 'APP_URL', type: 'derived', from: 'app.url' },
       { key: 'ISSUER', type: 'derived', from: 'auth.issuer' },
+      { key: 'CLIENT_ID', type: 'derived', from: 'auth.client-id' },
       { key: 'CLIENT_SECRET', type: 'derived', from: 'auth.client-secret' },
       { key: 'GREETING', type: 'text', label: { en: 'Greeting', fr: 'Accueil' } },
     ],
     environment: {
       APP_URL: '${APP_URL}',
       ISSUER: '${ISSUER}',
+      CLIENT_ID: '${CLIENT_ID}',
       CLIENT_SECRET: '${CLIENT_SECRET}',
       GREETING: '${GREETING}',
     },
@@ -118,6 +120,7 @@ const notes = (secret = 'the-secret-of-notes') => ({
     ...{
       APP_URL: address('notes'),
       ISSUER: `${address('auth')}/oidc`,
+      CLIENT_ID: 'notes',
       CLIENT_SECRET: secret,
       GREETING,
     },
@@ -161,21 +164,13 @@ async function check() {
 }
 
 const steps = {
-  /** The same two apps, for a Hub to offer. */
+  /** Adds the app to a catalog, for a Hub to offer it with the real Coreloom Auth. */
   catalog(folder) {
-    const open = app('auth', {
-      settings: [{ key: 'APP_URL', type: 'derived', from: 'app.url' }],
-      environment: { APP_URL: '${APP_URL}' },
-    })
-    for (const [id, { manifest, compose }] of [
-      ['coreloom-auth', open],
-      ['coreloom-notes', notes()],
-    ]) {
-      const release = `${folder}/${id}/1.0.0`
-      mkdirSync(release, { recursive: true })
-      writeFileSync(`${release}/coreloom.yaml`, manifest)
-      writeFileSync(`${release}/compose.yaml`, compose)
-    }
+    const { manifest, compose } = notes()
+    const release = `${folder}/coreloom-notes/1.0.0`
+    mkdirSync(release, { recursive: true })
+    writeFileSync(`${release}/coreloom.yaml`, manifest)
+    writeFileSync(`${release}/compose.yaml`, compose)
   },
 
   async install() {

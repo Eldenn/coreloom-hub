@@ -11,7 +11,13 @@ const CODE_LENGTH = 8
 
 const hashOf = (secret: string) => createHash('sha256').update(secret).digest('hex')
 
-/** Who may use the Hub: whoever can read a code in the terminal of this machine. */
+/** Someone Coreloom Auth has recognized. */
+export type SignedIn = { person: string; sid: string | null; idToken: string }
+
+/**
+ * Who may use the Hub: whoever can read a code in the terminal of this machine, and the
+ * administrator, with their account.
+ */
 export class Access {
   readonly #database: DatabaseSync
 
@@ -35,13 +41,28 @@ export class Access {
     const { changes } = this.#database
       .prepare('DELETE FROM codes WHERE hash = ? AND expires_at > ?')
       .run(hashOf(typed), Date.now())
-    if (Number(changes) === 0) return undefined
+    return Number(changes) === 0 ? undefined : this.#openSession()
+  }
 
+  /** The session of the administrator. Whoever calls this has checked that it is them. */
+  openFor(signedIn: SignedIn): string {
+    return this.#openSession(signedIn)
+  }
+
+  #openSession(signedIn?: SignedIn): string {
     const token = randomBytes(32).toString('base64url')
     this.#database.prepare('DELETE FROM sessions WHERE expires_at <= ?').run(Date.now())
     this.#database
-      .prepare('INSERT INTO sessions (hash, expires_at) VALUES (?, ?)')
-      .run(hashOf(token), Date.now() + SESSION_LIFETIME_HOURS * 60 * MINUTE)
+      .prepare(
+        'INSERT INTO sessions (hash, expires_at, person, sid, id_token) VALUES (?, ?, ?, ?, ?)',
+      )
+      .run(
+        hashOf(token),
+        Date.now() + SESSION_LIFETIME_HOURS * 60 * MINUTE,
+        signedIn?.person ?? null,
+        signedIn?.sid ?? null,
+        signedIn?.idToken ?? null,
+      )
     return token
   }
 
@@ -52,7 +73,18 @@ export class Access {
     return session !== undefined
   }
 
-  close(token: string): void {
-    this.#database.prepare('DELETE FROM sessions WHERE hash = ?').run(hashOf(token))
+  /** Answers with the ID token of the session, needed to close it at Coreloom Auth too. */
+  close(token: string): string | undefined {
+    const session = this.#database
+      .prepare('DELETE FROM sessions WHERE hash = ? RETURNING id_token')
+      .get(hashOf(token))
+    return typeof session?.id_token === 'string' ? session.id_token : undefined
+  }
+
+  /** Closes what someone opened with their account: one session at Coreloom Auth, or all of them. */
+  closeFor(person: string, sid: string | null): void {
+    this.#database
+      .prepare('DELETE FROM sessions WHERE person = ? AND (? IS NULL OR sid = ?)')
+      .run(person, sid, sid)
   }
 }

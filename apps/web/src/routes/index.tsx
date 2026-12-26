@@ -1,6 +1,7 @@
 import { useSuspenseQuery } from '@tanstack/react-query'
 import { createFileRoute, Link } from '@tanstack/react-router'
 import { PackageOpen } from 'lucide-react'
+import { AccountPrompt } from '@/components/account-prompt'
 import { AppStatus } from '@/components/apps/app-status'
 import { MessagePage } from '@/components/message-page'
 import { Page } from '@/components/page'
@@ -13,7 +14,7 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card'
-import { appsQuery, type InstalledApp } from '@/lib/api'
+import { appsQuery, canOpen, type InstalledApp } from '@/lib/api'
 import { useAppI18n } from '@/lib/app-i18n'
 
 export const Route = createFileRoute('/')({ component: MyApps })
@@ -36,6 +37,7 @@ function MyApps() {
   }
   return (
     <Page title={t.title}>
+      <AccountPrompt />
       <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {installed.map((app) => (
           <li key={app.id}>
@@ -61,7 +63,7 @@ function MyApps() {
                       {t.manage}
                     </Link>
                   </Button>
-                  {app.installed.running && (
+                  {app.installed.running && canOpen(app) && (
                     <Button asChild size="sm">
                       <a href={app.installed.url} aria-label={`${t.open} ${app.name}`}>
                         {t.open}

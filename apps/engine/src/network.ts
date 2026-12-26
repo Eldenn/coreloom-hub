@@ -3,7 +3,13 @@
 // and from a container, where a name in .localhost would otherwise be the container itself.
 import { readdir, rm } from 'node:fs/promises'
 import path from 'node:path'
-import { dependentsOf, inOrder, type Manifest, subdomainOf } from '@coreloom-hub/manifest'
+import {
+  AUTH_APP_ID,
+  dependentsOf,
+  inOrder,
+  type Manifest,
+  subdomainOf,
+} from '@coreloom-hub/manifest'
 import { z } from 'zod'
 import { type Config, HUB_HOST, HUB_PROJECT, hostOf } from './config.ts'
 import type { Docker } from './docker.ts'
@@ -20,7 +26,7 @@ export function hostOfApp(id: string): string {
 
 /**
  * The app itself, those it requires, and those that require it: Coreloom Auth calls the apps back
- * to close their sessions.
+ * to close their sessions. It does so with the Hub too, where people also sign in.
  */
 export function namesFor(app: Manifest, installed: readonly Manifest[]): string[] {
   const byId = new Map(installed.map((other) => [other.id, other]))
@@ -30,7 +36,7 @@ export function namesFor(app: Manifest, installed: readonly Manifest[]): string[
     for (const other of Object.keys(byId.get(id)?.requires ?? app.requires)) required.add(other)
   }
   const linked = [...required, ...dependentsOf(installed, app.id).map(({ id }) => id)]
-  return linked.map(hostOfApp).sort()
+  return [...linked.map(hostOfApp), ...(app.id === AUTH_APP_ID ? [HUB_HOST] : [])].sort()
 }
 
 function route(name: string, host: string, url: string): string {

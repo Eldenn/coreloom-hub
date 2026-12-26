@@ -11,7 +11,8 @@ const en = {
     apps: 'My apps',
     catalog: 'Catalog',
     installing: 'Installing…',
-    lock: 'Lock the Hub',
+    account: 'My account',
+    lock: 'Sign out',
   },
   unlock: {
     title: 'Open the Hub',
@@ -19,6 +20,39 @@ const en = {
     how: 'In a terminal of this machine, type:',
     code: 'Code',
     submit: 'Open',
+    account: 'Continue with your Coreloom account',
+    orCode: 'or with a code',
+    signIn: {
+      refused: 'This account is not the one that manages the Hub.',
+      expired: 'This sign-in has expired. Try again.',
+      failed: 'Coreloom Auth did not answer as expected. Try again, or use a code.',
+    },
+  },
+  account: {
+    title: 'My account',
+    createTitle: 'Create your account',
+    createDescription:
+      'One account for the Hub and every Coreloom app. It is the only one that can manage the Hub.',
+    changeDescription: (email: string) =>
+      `${email} manages the Hub. Give it a new password here, or put someone else in its place.`,
+    email: 'Email',
+    name: 'Name',
+    optional: 'optional',
+    password: 'Password',
+    hint: 'At least 12 characters, and not your name nor your email.',
+    create: 'Create my account',
+    save: 'Save',
+    saved: 'It is saved. You can now sign in with this account, in the Hub and in your apps.',
+    unavailableTitle: 'Coreloom Auth is not running',
+    unavailableDescription: 'It holds the accounts. Install it, or start it, to have yours.',
+    promptTitle: 'One last step: your account',
+    promptDescription: 'It opens the Hub and all your Coreloom apps, without a code.',
+    rules: {
+      'min-length': 'It needs at least 12 characters.',
+      'character-types': 'Mix at least two kinds: lowercase, uppercase, digits, symbols.',
+      repetition: 'Avoid sequences and repetitions, such as “abc”, “321” or “aaa”.',
+      'user-info': 'It must not hold your name nor your email.',
+    },
   },
   apps: {
     title: 'My apps',
@@ -124,10 +158,12 @@ const en = {
     'wrong-code': 'This code is wrong, or has expired. Ask for another one in the terminal.',
     'other-site': 'This page is not at the address of the Hub.',
     'unknown-app': 'This app is not in the catalog.',
+    'no-accounts': 'Coreloom Auth is not running.',
     busy: 'Another change is in progress. Wait for it to end, then try again.',
     'not-ready': 'Something changed in the meantime. Reload the page.',
     required: 'Another app needs this one.',
     'missing-setting': 'A setting is missing.',
+    'weak-password': 'This password is too easy to guess.',
     'engine-failed': 'Docker refused.',
     'engine-unreachable':
       'The part of the Hub that talks to Docker does not answer. Restart it with “coreloom hub start”.',
@@ -146,7 +182,8 @@ const fr: Messages = {
     apps: 'Mes applications',
     catalog: 'Catalogue',
     installing: 'Installation…',
-    lock: 'Verrouiller le Hub',
+    account: 'Mon compte',
+    lock: 'Se déconnecter',
   },
   unlock: {
     title: 'Ouvrir le Hub',
@@ -155,6 +192,42 @@ const fr: Messages = {
     how: 'Dans un terminal de cette machine, tapez :',
     code: 'Code',
     submit: 'Ouvrir',
+    account: 'Continuer avec votre compte Coreloom',
+    orCode: 'ou avec un code',
+    signIn: {
+      refused: 'Ce compte n’est pas celui qui gère le Hub.',
+      expired: 'Cette connexion a expiré. Réessayez.',
+      failed: 'Coreloom Auth n’a pas répondu comme prévu. Réessayez, ou utilisez un code.',
+    },
+  },
+  account: {
+    title: 'Mon compte',
+    createTitle: 'Créez votre compte',
+    createDescription:
+      'Un seul compte pour le Hub et toutes les applications Coreloom. C’est le seul qui peut gérer le Hub.',
+    changeDescription: (email) =>
+      `${email} gère le Hub. Donnez-lui ici un nouveau mot de passe, ou mettez quelqu’un d’autre à sa place.`,
+    email: 'E-mail',
+    name: 'Nom',
+    optional: 'facultatif',
+    password: 'Mot de passe',
+    hint: 'Au moins 12 caractères, sans votre nom ni votre e-mail.',
+    create: 'Créer mon compte',
+    save: 'Enregistrer',
+    saved:
+      'C’est enregistré. Vous pouvez maintenant vous connecter avec ce compte, dans le Hub et dans vos applications.',
+    unavailableTitle: 'Coreloom Auth ne tourne pas',
+    unavailableDescription:
+      'C’est lui qui garde les comptes. Installez-le, ou démarrez-le, pour avoir le vôtre.',
+    promptTitle: 'Dernière étape : votre compte',
+    promptDescription: 'Il ouvre le Hub et toutes vos applications Coreloom, sans code.',
+    rules: {
+      'min-length': 'Il lui faut au moins 12 caractères.',
+      'character-types':
+        'Mélangez au moins deux sortes : minuscules, majuscules, chiffres, symboles.',
+      repetition: 'Évitez les suites et les répétitions, comme « abc », « 321 » ou « aaa ».',
+      'user-info': 'Il ne doit contenir ni votre nom ni votre e-mail.',
+    },
   },
   apps: {
     title: 'Mes applications',
@@ -264,10 +337,12 @@ const fr: Messages = {
     'wrong-code': 'Ce code est faux ou a expiré. Demandez-en un autre dans le terminal.',
     'other-site': 'Cette page n’est pas à l’adresse du Hub.',
     'unknown-app': 'Cette application n’est pas dans le catalogue.',
+    'no-accounts': 'Coreloom Auth ne tourne pas.',
     busy: 'Un autre changement est en cours. Attendez qu’il se termine, puis réessayez.',
     'not-ready': 'Quelque chose a changé entre-temps. Rechargez la page.',
     required: 'Une autre application en a besoin.',
     'missing-setting': 'Il manque un réglage.',
+    'weak-password': 'Ce mot de passe est trop facile à deviner.',
     'engine-failed': 'Docker a refusé.',
     'engine-unreachable':
       'La partie du Hub qui parle à Docker ne répond pas. Relancez-la avec « coreloom hub start ».',

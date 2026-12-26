@@ -11,6 +11,10 @@ export class FakeEngine {
   apps: App[] = []
   /** What was asked, but for the lists: "DELETE /apps/coreloom-crew", and its body. */
   calls: { call: string; body: Record<string, unknown> }[] = []
+  /** What Coreloom Auth was asked: a command, and its input. */
+  accounts: [string, Record<string, unknown>][] = []
+  /** The client the apps are given. */
+  client = { clientId: 'client', clientSecret: 'client-secret' }
   /** The id of an app whose installation fails. */
   failing: string | undefined
   /** Holds installations until it is resolved. */
@@ -20,6 +24,10 @@ export class FakeEngine {
     const { method, url = '' } = request
     // biome-ignore lint/suspicious/noExplicitAny: whatever the Hub sends is what the test looks at.
     const body: any = await json(request)
+    if (url.startsWith('/accounts/')) {
+      this.accounts.push([url.slice('/accounts/'.length), body])
+      return response.end(JSON.stringify(this.answer(url, body)))
+    }
     if (method === 'GET') return response.end(JSON.stringify(this.apps))
     this.calls.push({ call: `${method} ${url}`, body })
     if (method === 'DELETE') this.apps = this.apps.filter(({ id }) => url !== `/apps/${id}`)
@@ -37,6 +45,14 @@ export class FakeEngine {
     }
     return response.end()
   })
+
+  private answer(url: string, { password }: Record<string, unknown>): object {
+    if (url.endsWith('declare')) return this.client
+    if (url.endsWith('withdraw')) return {}
+    return password === 'weak'
+      ? { ok: false, rules: ['min-length'] }
+      : { ok: true, id: 'ada', created: true }
+  }
 
   async start(): Promise<void> {
     const socket = env.get('ENGINE_SOCKET')

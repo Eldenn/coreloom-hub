@@ -38,6 +38,8 @@ services:
       # its port to that network, and cut every open connection.
       default:
         gw_priority: 1
+        # Where the Hub finds Coreloom Auth, at the address browsers use.
+        aliases: [auth.coreloom.localhost]
 
   hub:
     image: __HUB_IMAGE__

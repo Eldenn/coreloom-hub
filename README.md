@@ -3,8 +3,8 @@
 Installs, connects and updates the Coreloom apps on a machine that runs Docker. You choose an app,
 and the Hub adds the ones it depends on.
 
-**Status: no app to install yet.** The Hub installs, starts, stops and uninstalls the apps of its
-[catalog](catalog/README.md), which is still empty. Coreloom Auth comes first, then updates.
+**Status: in progress.** The Hub installs, starts, stops and uninstalls the apps of its
+[catalog](catalog/README.md): Coreloom Auth for now. Updating them comes next.
 
 ## Install
 
@@ -16,7 +16,12 @@ curl -fsSL https://github.com/Eldenn/coreloom-hub/releases/latest/download/insta
 ```
 
 Then open http://hub.coreloom.localhost, with the code shown in the terminal. It works once, for 15
-minutes, and opens the Hub for 12 hours. Only this machine can reach it. If port 80 is taken, put
+minutes, and opens the Hub for 12 hours. Only this machine can reach it.
+
+Once [Coreloom Auth](https://github.com/Eldenn/coreloom-auth) is installed, alone or with the first
+app that needs it, the Hub creates your account. It opens the Hub and your apps, and it is the only
+one that can manage the Hub. The code stays as a way in when you forget the password, or when Coreloom
+Auth does not run. If port 80 is taken, put
 `HUB_HTTP_PORT=8080` before `sh`, and add `:8080` to the address. The port cannot change once apps are
 installed: they know their addresses with it.
 
@@ -42,13 +47,13 @@ pnpm build           # the packages the API needs
 pnpm dev             # http://localhost:5176
 ```
 
-Without the engine, the pages say that it does not answer. To see the whole Hub with two small apps to
+Without the engine, the pages say that it does not answer. To see the whole Hub with a small app to
 install, use `KEEP=1 pnpm test:install`.
 
 | Command | What it does |
 | --- | --- |
 | `pnpm lint`, `pnpm check-types`, `pnpm test`, `pnpm build` | The usual checks |
-| `pnpm test:install` | Builds the images, then installs, updates, stops and uninstalls the Hub on this machine, with two small apps that sign people in with each other, in a temporary folder and on port 8480 |
+| `pnpm test:install` | Builds the images, then installs, updates, stops and uninstalls the Hub on this machine, with small apps that sign people in with each other, in a temporary folder and on port 8480 |
 | `KEEP=1 pnpm test:install`, then `HUB_URL=http://hub.coreloom.localhost:8480 pnpm test:e2e` | The web app in a browser, on an installed Hub |
 
 ## Release

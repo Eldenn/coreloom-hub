@@ -116,7 +116,7 @@ describe('install', () => {
     const auth = 'auth.coreloom.localhost'
     const crew = 'crew.coreloom.localhost'
     expect(networks).toEqual({
-      'coreloom-auth_default': { Aliases: [auth, crew] },
+      'coreloom-auth_default': { Aliases: [auth, crew, 'hub.coreloom.localhost'] },
       'coreloom-crew_default': { Aliases: [auth, crew] },
       'coreloom-alone_default': { Aliases: ['alone.coreloom.localhost'] },
     })
@@ -243,6 +243,16 @@ test('puts a new Traefik back in the networks, and leaves one that is right alon
   calls = []
   await engine.reconcile()
   expect(calls.filter((call) => call.startsWith('network'))).toEqual([])
+})
+
+test('asks Coreloom Auth through its input, once it is there', async () => {
+  const engine = engineWith()
+  const app = { id: 'coreloom-crew' }
+  await expect(engine.accounts('declare', app)).rejects.toThrow('coreloom-auth is not installed')
+  await install(engine, AUTH)
+  answers = (call) => (call.startsWith('exec') ? '{"clientId":"id"}' : undefined)
+  expect(await engine.accounts('declare', app)).toEqual({ clientId: 'id' })
+  expect(calls.at(-1)).toBe('exec --interactive coreloom-auth-accounts-1 coreloom-accounts declare')
 })
 
 test('does one thing at a time', async () => {

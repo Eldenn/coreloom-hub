@@ -10,6 +10,7 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as AccountRouteImport } from './routes/account'
 import { Route as CatalogRouteImport } from './routes/catalog'
 import { Route as InstallationRouteImport } from './routes/installation'
 import { Route as AppsIdRouteImport } from './routes/apps.$id'
@@ -18,6 +19,11 @@ import { Route as InstallIdRouteImport } from './routes/install.$id'
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AccountRoute = AccountRouteImport.update({
+  id: '/account',
+  path: '/account',
   getParentRoute: () => rootRouteImport,
 } as any)
 const CatalogRoute = CatalogRouteImport.update({
@@ -43,6 +49,7 @@ const InstallIdRoute = InstallIdRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/account': typeof AccountRoute
   '/catalog': typeof CatalogRoute
   '/installation': typeof InstallationRoute
   '/apps/$id': typeof AppsIdRoute
@@ -50,6 +57,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/account': typeof AccountRoute
   '/catalog': typeof CatalogRoute
   '/installation': typeof InstallationRoute
   '/apps/$id': typeof AppsIdRoute
@@ -58,6 +66,7 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/account': typeof AccountRoute
   '/catalog': typeof CatalogRoute
   '/installation': typeof InstallationRoute
   '/apps/$id': typeof AppsIdRoute
@@ -65,12 +74,25 @@ export interface FileRoutesById {
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/catalog' | '/installation' | '/apps/$id' | '/install/$id'
+  fullPaths:
+    | '/'
+    | '/account'
+    | '/catalog'
+    | '/installation'
+    | '/apps/$id'
+    | '/install/$id'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/catalog' | '/installation' | '/apps/$id' | '/install/$id'
+  to:
+    | '/'
+    | '/account'
+    | '/catalog'
+    | '/installation'
+    | '/apps/$id'
+    | '/install/$id'
   id:
     | '__root__'
     | '/'
+    | '/account'
     | '/catalog'
     | '/installation'
     | '/apps/$id'
@@ -79,6 +101,7 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  AccountRoute: typeof AccountRoute
   CatalogRoute: typeof CatalogRoute
   InstallationRoute: typeof InstallationRoute
   AppsIdRoute: typeof AppsIdRoute
@@ -92,6 +115,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/account': {
+      id: '/account'
+      path: '/account'
+      fullPath: '/account'
+      preLoaderRoute: typeof AccountRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/catalog': {
@@ -127,6 +157,7 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  AccountRoute: AccountRoute,
   CatalogRoute: CatalogRoute,
   InstallationRoute: InstallationRoute,
   AppsIdRoute: AppsIdRoute,

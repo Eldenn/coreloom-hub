@@ -26,7 +26,7 @@ test('opens with a code from the terminal, in both languages', async ({ page }) 
   await expect(page.locator('html')).toHaveAttribute('lang', 'fr')
   expect(problems).toEqual([])
 
-  await page.getByRole('button', { name: 'Verrouiller le Hub' }).click()
+  await page.getByRole('button', { name: 'Se déconnecter' }).click()
   await expect(page.getByRole('heading', { name: 'Ouvrir le Hub' })).toBeVisible()
 })
 

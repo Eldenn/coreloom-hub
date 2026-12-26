@@ -6,10 +6,12 @@ const REASONS = [
   'wrong-code',
   'other-site',
   'unknown-app',
+  'no-accounts',
   'busy',
   'not-ready',
   'required',
   'missing-setting',
+  'weak-password',
   'engine-failed',
   'engine-unreachable',
   /** No answer, or one that means nothing here. */
@@ -49,6 +51,9 @@ const text = z.object({ en: z.string(), fr: z.string() })
 const named = z.object({ id: z.string(), name: z.string() })
 const resources = z.object({ memory: z.number(), disk: z.number() })
 
+const sessionOutput = z.object({ account: z.boolean() })
+const accountOutput = z.object({ available: z.boolean(), email: z.string().nullable() })
+const closedOutput = z.object({ redirectTo: z.string().nullable() })
 const healthOutput = z.object({ version: z.string() })
 const appOutput = named.extend({
   description: text,
@@ -110,6 +115,9 @@ const installationOutput = z.object({
     .nullable(),
 })
 
+/** Coreloom Auth has nothing to show until its account center exists: it only signs people in. */
+export const canOpen = ({ id }: { id: string }) => id !== 'coreloom-auth'
+
 export type App = z.infer<typeof appOutput>
 export type InstalledApp = App & { installed: NonNullable<App['installed']> }
 export type ReadyPlan = Extract<z.infer<typeof planOutput>, { status: 'ready' }>
@@ -119,6 +127,17 @@ export type Choices = Record<string, { settings: Record<string, string>; feature
 export const healthQuery = queryOptions({
   queryKey: ['health'],
   queryFn: async () => healthOutput.parse(await call('GET', '/health')),
+})
+
+/** For someone who is not in yet: whether an account opens the Hub. */
+export const sessionQuery = queryOptions({
+  queryKey: ['session'],
+  queryFn: async () => sessionOutput.parse(await call('GET', '/session')),
+})
+
+export const accountQuery = queryOptions({
+  queryKey: ['account'],
+  queryFn: async () => accountOutput.parse(await call('GET', '/account')),
 })
 
 export const appsQuery = queryOptions({
@@ -139,7 +158,9 @@ export const installationQuery = queryOptions({
 })
 
 export const openSession = (code: string) => call('POST', '/session', { code })
-export const closeSession = () => call('DELETE', '/session')
+export const closeSession = async () => closedOutput.parse(await call('DELETE', '/session'))
+export const saveAccount = (person: { email: string; password: string; name: string }) =>
+  call('PUT', '/account', person)
 export const installApp = async (id: string, apps: Choices) =>
   installationOutput.parse(await call('POST', `/apps/${id}/installation`, { apps })).installation
 export const startApp = (id: string) => call('POST', `/apps/${id}/start`)

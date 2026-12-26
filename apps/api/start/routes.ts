@@ -3,16 +3,23 @@ import router from '@adonisjs/core/services/router'
 
 import { middleware } from '#start/kernel'
 
+const AccountController = () => import('#app/access/controllers/account-controller')
 const AppsController = () => import('#app/apps/controllers/apps-controller')
 const HealthController = () => import('#app/health/controllers/health-controller')
 const InstallationController = () => import('#app/apps/controllers/installation-controller')
 const SessionController = () => import('#app/access/controllers/session-controller')
 
+// Coreloom Auth calls it, not a page: a signed token says so.
+router.post('/api/session/backchannel-logout', [SessionController, 'backchannelLogout'])
+
 router
   .group(() => {
     router.get('/health', [HealthController])
+    router.get('/session', [SessionController, 'show'])
     router.post('/session', [SessionController, 'store'])
     router.delete('/session', [SessionController, 'destroy'])
+    router.get('/session/login', [SessionController, 'login'])
+    router.get('/session/callback', [SessionController, 'callback'])
     router
       .group(() => {
         router.get('/apps', [AppsController, 'index'])
@@ -21,6 +28,8 @@ router
         router.post('/apps/:id/start', [AppsController, 'start'])
         router.post('/apps/:id/stop', [AppsController, 'stop'])
         router.delete('/apps/:id', [AppsController, 'destroy'])
+        router.get('/account', [AccountController, 'show'])
+        router.put('/account', [AccountController, 'update'])
         router.get('/installation', [InstallationController, 'show'])
       })
       .where('id', /^coreloom-[a-z0-9-]+$/)

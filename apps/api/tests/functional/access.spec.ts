@@ -10,6 +10,7 @@ test.group('Access', () => {
     .with([
       ['get', '/api/apps'],
       ['get', '/api/apps/coreloom-crew/plan'],
+      ['get', '/api/account'],
       ['get', '/api/installation'],
       ['post', '/api/apps/coreloom-crew/installation'],
       ['post', '/api/apps/coreloom-crew/start'],
@@ -68,7 +69,7 @@ test.group('Access', () => {
   test('closes', async ({ client }) => {
     const headers = await signIn(client)
     ;(await client.get('/api/installation').headers(headers)).assertStatus(200)
-    ;(await client.delete('/api/session').headers(headers)).assertStatus(204)
+    ;(await client.delete('/api/session').headers(headers)).assertBody({ redirectTo: null })
     ;(await client.get('/api/installation').headers(headers)).assertStatus(401)
   })
 })

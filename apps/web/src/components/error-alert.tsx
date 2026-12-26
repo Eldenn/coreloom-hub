@@ -14,6 +14,13 @@ export function ErrorAlert({ error }: { error: Error | null }) {
       <AlertTitle>{messages.errorTitle}</AlertTitle>
       <AlertDescription>
         <p>{messages.errors[reason]}</p>
+        {reason === 'weak-password' && (
+          <ul className="list-disc pl-5">
+            {Object.entries(messages.account.rules).flatMap(([rule, words]) =>
+              error.message.split(' ').includes(rule) ? [<li key={rule}>{words}</li>] : [],
+            )}
+          </ul>
+        )}
         {reason === 'engine-failed' && (
           <p className="font-mono text-[12px] wrap-anywhere whitespace-pre-wrap">{error.message}</p>
         )}
