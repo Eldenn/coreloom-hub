@@ -1,26 +1,75 @@
 name: Release
 
-# Run from the Actions of GitHub: publishes the images and the installer of a version.
+# On every push to main, see .changeset/README.md:
+#   - version: while changesets are pending, opens or updates the pull request that raises the version.
+#   - plan, ci, release: when the version has no release yet, publishes it.
+# All in one workflow on purpose: a tag pushed with the token of a workflow starts no other one.
 on:
+  push:
+    branches: [main]
+  # To retry a release that failed.
   workflow_dispatch:
-    inputs:
-      version:
-        description: "Version to publish, such as 0.1.0"
-        required: true
 
 permissions:
   contents: read
 
-# Two at once could publish the same version.
-concurrency: release
+concurrency:
+  group: release
+  cancel-in-progress: false
 
 jobs:
-  ci:
+  version:
     if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.CHANGESETS_TOKEN || github.token }}
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26.3.0
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - uses: changesets/action@8e7ff653316c02f4d48119ea3c54515d9625d65a # v2.2.0
+        with:
+          version-script: pnpm changeset version
+          commit-message: "chore(release): version packages"
+          pr-title: "chore(release): version packages"
+          # The CI does not start on a pull request opened with the token of a workflow. It runs
+          # before the release anyway; with a CHANGESETS_TOKEN secret, it also runs there.
+          github-token: ${{ secrets.CHANGESETS_TOKEN || github.token }}
+
+  plan:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.plan.outputs.version }}
+      ref: ${{ steps.plan.outputs.ref }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # To find the commit that set the version: main may have moved since.
+          fetch-depth: 0
+      - id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: sh scripts/plan-release.sh >>"$GITHUB_OUTPUT"
+
+  ci:
+    needs: plan
+    if: needs.plan.outputs.version != ''
     uses: ./.github/workflows/ci.yml
+    with:
+      ref: ${{ needs.plan.outputs.ref }}
 
   release:
-    needs: ci
+    needs: [plan, ci]
     runs-on: ubuntu-latest
     timeout-minutes: 40
     permissions:
@@ -28,17 +77,13 @@ jobs:
       packages: write
     env:
       IMAGE: ghcr.io/eldenn/coreloom-hub
-      VERSION: ${{ inputs.version }}
+      VERSION: ${{ needs.plan.outputs.version }}
+      REF: ${{ needs.plan.outputs.ref }}
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
-      - name: Check the version
-        run: |
-          echo "$VERSION" | grep -Eqx '[0-9]+\.[0-9]+\.[0-9]+' || { echo "Expected 0.1.0"; exit 1; }
-          if gh release view "v$VERSION" >/dev/null 2>&1; then
-            echo "v$VERSION is already published: a version never changes."
-            exit 1
-          fi
+        with:
+          ref: ${{ needs.plan.outputs.ref }}
       # For the few commands that run inside the ARM images.
       - uses: docker/setup-qemu-action@v3
       - uses: docker/setup-buildx-action@v3
@@ -46,7 +91,7 @@ jobs:
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
+          password: ${{ github.token }}
       - name: Publish the image, for PCs and ARM machines
         id: image
         uses: docker/build-push-action@v6
@@ -72,5 +117,5 @@ jobs:
           ENGINE_DIGEST: ${{ steps.engine.outputs.digest }}
         run: |
           sh scripts/render-release.sh "$VERSION" "$IMAGE@$DIGEST" "$IMAGE-engine@$ENGINE_DIGEST" release
-          gh release create "v$VERSION" release/* --title "v$VERSION" --generate-notes \
-            --target "$GITHUB_SHA"
+          sh scripts/release-notes.sh "$VERSION" >notes.md
+          gh release create "v$VERSION" release/* --title "v$VERSION" --notes-file notes.md --target "$REF"
