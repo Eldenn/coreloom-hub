@@ -1,4 +1,10 @@
-import { dependentsOf, type Manifest, parseCompose, parseManifest } from '@coreloom-hub/manifest'
+import {
+  AUTH_APP_ID,
+  dependentsOf,
+  type Manifest,
+  parseCompose,
+  parseManifest,
+} from '@coreloom-hub/manifest'
 import semver from 'semver'
 import type { Config } from './config.ts'
 import type { Docker } from './docker.ts'
@@ -21,6 +27,10 @@ export type Progress =
   | { type: 'log'; line: string }
 
 export type AppState = { id: string; version: string; running: boolean }
+
+/** What Coreloom Auth can be asked: see hub/README.md in its repository. */
+export const ACCOUNTS_COMMANDS = ['declare', 'withdraw', 'save-person'] as const
+export type AccountsCommand = (typeof ACCOUNTS_COMMANDS)[number]
 
 /** The request cannot be served as things are: nothing was changed. */
 export class Refusal extends Error {}
@@ -151,6 +161,19 @@ export class Engine {
       }
       await this.#erase(id, { data })
       await this.#registry.remove(id)
+    })
+  }
+
+  /** Both ways through pipes: secrets would show up in the arguments of a command. */
+  accounts(command: AccountsCommand, input: object): Promise<unknown> {
+    return this.#inTurn(async () => {
+      await this.#find(AUTH_APP_ID)
+      const container = `${AUTH_APP_ID}-accounts-1`
+      const answer = await this.#docker(
+        ['exec', '--interactive', container, 'coreloom-accounts', command],
+        { input: JSON.stringify(input) },
+      )
+      return JSON.parse(answer)
     })
   }
 

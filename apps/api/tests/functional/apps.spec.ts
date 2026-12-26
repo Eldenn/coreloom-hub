@@ -85,19 +85,28 @@ test.group('Apps', (group) => {
     )
     assert.deepInclude(state?.log[1], { app: 'Coreloom Crew', line: 'pulling coreloom-crew' })
     assert.match(settingsSent(0).DB_PASSWORD, /^[0-9a-f]{64}$/)
-    const { CLIENT_SECRET, ...rest } = settingsSent(1)
-    assert.match(CLIENT_SECRET, /^[0-9a-f]{64}$/)
-    assert.deepEqual(rest, {
+    assert.deepEqual(engine.accounts, [
+      [
+        'declare',
+        {
+          ...{ id: 'coreloom-crew', name: 'Coreloom Crew' },
+          url: 'http://crew.coreloom.localhost:8480',
+          ...{ callback: '/auth/callback', backchannelLogout: '/auth/backchannel-logout' },
+        },
+      ],
+    ])
+    assert.deepEqual(settingsSent(1), {
       APP_URL: 'http://crew.coreloom.localhost:8480',
       ISSUER: 'http://auth.coreloom.localhost:8480/oidc',
-      CLIENT_ID: 'coreloom-crew',
+      CLIENT_ID: 'client',
+      CLIENT_SECRET: 'client-secret',
       TEAM: 'Blue',
       API_KEY: '',
     })
     assert.deepEqual(engine.calls[1]?.body.features, ['search'])
     // Nothing the page can read holds a secret.
     const shown = await client.get('/api/installation').headers(headers)
-    assert.notInclude(shown.text(), CLIENT_SECRET)
+    assert.notInclude(shown.text(), 'client-secret')
 
     const list = await client.get('/api/apps').headers(headers)
     list.assertBodyContains([
@@ -137,6 +146,7 @@ test.group('Apps', (group) => {
       body: { data: true },
     })
     assert.lengthOf(engine.apps, 0)
+    assert.deepEqual(engine.accounts.at(-1), ['withdraw', { id: 'coreloom-crew' }])
   })
 
   test('keeps the secrets as long as the data', async ({ client, assert }) => {
@@ -144,6 +154,7 @@ test.group('Apps', (group) => {
     const removed = await client.delete(CREW).headers(headers).json({ data: false, unused: true })
     removed.assertStatus(204)
     assert.lengthOf(engine.apps, 0)
+    assert.deepEqual(engine.accounts.at(-1), ['withdraw', { id: 'coreloom-crew' }])
     const first = [settingsSent(0), settingsSent(1)]
 
     // A failure must not take the data that was kept either.

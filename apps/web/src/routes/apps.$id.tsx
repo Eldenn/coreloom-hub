@@ -10,7 +10,14 @@ import { Page } from '@/components/page'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Spinner } from '@/components/ui/spinner'
-import { appsQuery, type InstalledApp, startApp, stopApp, uninstallApp } from '@/lib/api'
+import {
+  accountQuery,
+  appsQuery,
+  type InstalledApp,
+  startApp,
+  stopApp,
+  uninstallApp,
+} from '@/lib/api'
 import { useAppI18n } from '@/lib/app-i18n'
 
 export const Route = createFileRoute('/apps/$id')({ component: AppPage })
@@ -38,7 +45,10 @@ function Details({ app }: { app: InstalledApp }) {
   const queryClient = useQueryClient()
   const { mutate, isPending, error } = useMutation({
     mutationFn: (action: () => Promise<unknown>) => action(),
-    onSettled: () => queryClient.invalidateQueries({ queryKey: appsQuery.queryKey }),
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: accountQuery.queryKey })
+      return queryClient.invalidateQueries({ queryKey: appsQuery.queryKey })
+    },
   })
   const names = (apps: { name: string }[]) =>
     apps.length > 0 ? list(apps.map(({ name }) => name)) : t.nothing

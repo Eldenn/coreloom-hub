@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { createRootRoute, Link, Outlet } from '@tanstack/react-router'
-import { LockKeyhole, SearchX, Unplug } from 'lucide-react'
+import { LogOut, SearchX, Unplug } from 'lucide-react'
 import { Suspense, useEffect } from 'react'
 import { Brand } from '@/components/brand'
 import { Loading } from '@/components/loading'
@@ -9,7 +9,14 @@ import { Button } from '@/components/ui/button'
 import { StatusDot } from '@/components/ui/status-indicator'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { Unlock } from '@/components/unlock'
-import { ApiError, appsQuery, closeSession, healthQuery, installationQuery } from '@/lib/api'
+import {
+  ApiError,
+  accountQuery,
+  appsQuery,
+  closeSession,
+  healthQuery,
+  installationQuery,
+} from '@/lib/api'
 import { AppI18nProvider, useAppI18n } from '@/lib/app-i18n'
 
 function LanguageButton() {
@@ -32,7 +39,11 @@ function LockButton() {
   const queryClient = useQueryClient()
   const { mutate } = useMutation({
     mutationFn: closeSession,
-    onSuccess: () => queryClient.resetQueries(),
+    onSuccess: ({ redirectTo }) => {
+      // Only a real visit there closes the session of Coreloom Auth, and so of every app.
+      if (redirectTo === null) return queryClient.resetQueries()
+      window.location.assign(redirectTo)
+    },
   })
   return (
     <Button
@@ -43,7 +54,7 @@ function LockButton() {
       title={nav.lock}
       onClick={() => mutate()}
     >
-      <LockKeyhole aria-hidden="true" />
+      <LogOut aria-hidden="true" />
     </Button>
   )
 }
@@ -60,6 +71,7 @@ function Navigation() {
   useEffect(() => {
     if (status === 'done' || status === 'failed') {
       void queryClient.invalidateQueries({ queryKey: appsQuery.queryKey })
+      void queryClient.invalidateQueries({ queryKey: accountQuery.queryKey })
     }
   }, [status, queryClient])
 
@@ -70,6 +82,9 @@ function Navigation() {
       </Link>
       <Link to="/catalog" className={NAV_LINK}>
         {nav.catalog}
+      </Link>
+      <Link to="/account" className={NAV_LINK}>
+        {nav.account}
       </Link>
       {status === 'running' && (
         <Link to="/installation" className={NAV_LINK}>

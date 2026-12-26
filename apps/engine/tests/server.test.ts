@@ -61,6 +61,8 @@ test.each([
   ['DELETE', '/apps/coreloom-crew/start'],
   ['DELETE', '/apps/..%2Fpostgres'],
   ['DELETE', '/apps/postgres'],
+  ['POST', '/accounts/start'],
+  ['GET', '/accounts/declare'],
 ])('knows no other operation: %s %s', async (method, url) => {
   expect(await ask(method, url)).toMatchObject({ status: 404 })
 })

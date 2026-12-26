@@ -1,11 +1,12 @@
 import {
+  AUTH_APP_ID,
   dependentsOf,
   type Manifest,
   type Plan,
   planInstall,
   unusedWithout,
 } from '@coreloom-hub/manifest'
-import type { AppRecords, Settings } from '#app/apps/services/app-records'
+import type { AppRecord, AppRecords, Settings } from '#app/apps/services/app-records'
 import type { Catalog } from '#app/apps/services/catalog'
 import { resolveSettings, urlOf } from '#app/apps/services/settings'
 import type { EngineClient, EngineStage } from '#app/shared/engine/engine-client'
@@ -32,6 +33,14 @@ export type InstallationState = {
   log: { id: number; app: string; line: string }[]
 }
 
+type Step = {
+  manifest: Manifest
+  /** What was known of it, when its data was kept. */
+  before: AppRecord | undefined
+  features: string[]
+  settings: Settings
+}
+
 type Dependencies = {
   catalog: Catalog
   engine: EngineClient
@@ -39,6 +48,8 @@ type Dependencies = {
   port: number
   /** For what happens after the person was answered. */
   onError: (error: unknown) => void
+  /** Every account is gone, the one of the administrator included. */
+  onAccountsErased: () => void
 }
 
 /** The apps of this machine: what is there, and what can be done with them. */
@@ -48,15 +59,17 @@ export class InstalledApps {
   readonly #records: AppRecords
   readonly #port: number
   readonly #onError: (error: unknown) => void
+  readonly #onAccountsErased: () => void
   #busy = false
   #installation: InstallationState | null = null
 
-  constructor({ catalog, engine, records, port, onError }: Dependencies) {
+  constructor({ catalog, engine, records, port, onError, onAccountsErased }: Dependencies) {
     this.#catalog = catalog
     this.#engine = engine
     this.#records = records
     this.#port = port
     this.#onError = onError
+    this.#onAccountsErased = onAccountsErased
   }
 
   /** The installation in progress, or the last one. */
@@ -196,25 +209,18 @@ export class InstalledApps {
     }
   }
 
-  async #run(
-    id: string,
-    state: InstallationState,
-    steps: {
-      manifest: Manifest
-      before: { requested: boolean; settings: Settings } | undefined
-      features: string[]
-      settings: Settings
-    }[],
-  ): Promise<void> {
+  async #run(id: string, state: InstallationState, steps: Step[]): Promise<void> {
     let lines = 0
     const undo: (() => Promise<void>)[] = []
     let current: InstallationState['apps'][number] | undefined
     try {
-      for (const [index, { manifest, before, settings, features }] of steps.entries()) {
+      for (const [index, step] of steps.entries()) {
+        const { manifest, before, features } = step
         const app = state.apps[index]
         if (!app) continue
         current = app
         app.status = 'running'
+        const settings = await this.#connect(step)
         // Before the app exists: its data must never outlive the secrets it was created with.
         this.#records.save(manifest.id, { requested: manifest.id === id, settings })
         const forget = () => {
@@ -235,13 +241,17 @@ export class InstalledApps {
               },
             },
           )
-          .catch((error: unknown) => {
+          .catch(async (error: unknown) => {
             // The engine may have lost its voice and not its work: keep the secrets then.
-            if (error instanceof Refusal && error.reason === 'engine-failed') forget()
+            if (error instanceof Refusal && error.reason === 'engine-failed') {
+              forget()
+              await this.#disconnect(manifest)
+            }
             throw error
           })
         app.status = 'done'
         undo.unshift(async () => {
+          await this.#disconnect(manifest)
           // Data from an earlier installation is not ours to erase.
           await this.#engine.uninstall(manifest.id, { data: before === undefined })
           forget()
@@ -256,6 +266,26 @@ export class InstalledApps {
       for (const step of undo) await step().catch(this.#onError)
       state.status = 'failed'
     }
+  }
+
+  /** Declares an app to Coreloom Auth, which is there by then, and gives its settings the result. */
+  async #connect({ manifest, settings }: Step): Promise<Settings> {
+    if (!manifest.auth) return settings
+    const { id, name, auth } = manifest
+    const credentials = await this.#engine.declare({
+      id,
+      name,
+      url: urlOf(id, this.#port),
+      ...auth,
+    })
+    // The rest does not change: a secret that is saved is not made again.
+    const options = { given: settings, saved: settings, port: this.#port, credentials }
+    return resolveSettings(manifest, options)
+  }
+
+  /** An app that is still declared harms nobody: Coreloom Auth being stopped must not keep it here. */
+  async #disconnect({ id, auth }: Manifest): Promise<void> {
+    if (auth) await this.#engine.withdraw(id).catch(this.#onError)
   }
 
   start(id: string): Promise<void> {
@@ -275,9 +305,11 @@ export class InstalledApps {
         throw new Refusal('required', `Needed by ${dependents.map(({ name }) => name).join(', ')}`)
       }
       const also = unused ? unusedWithout(manifests, this.#records.requested(), id) : []
-      for (const app of [id, ...also.map((it) => it.id)]) {
-        await this.#engine.uninstall(app, { data })
-        if (data) this.#records.remove(app)
+      for (const app of [...manifests.filter((it) => it.id === id), ...also]) {
+        await this.#engine.uninstall(app.id, { data })
+        await this.#disconnect(app)
+        if (data) this.#records.remove(app.id)
+        if (data && app.id === AUTH_APP_ID) this.#onAccountsErased()
       }
     })
   }

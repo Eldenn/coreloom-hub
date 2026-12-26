@@ -11,6 +11,16 @@ const MIGRATIONS = [
      requested INTEGER NOT NULL,
      settings TEXT NOT NULL
    ) STRICT;`,
+  // Who signed in with their account, and the session it belongs to at Coreloom Auth.
+  `ALTER TABLE sessions ADD COLUMN person TEXT;
+   ALTER TABLE sessions ADD COLUMN sid TEXT;
+   ALTER TABLE sessions ADD COLUMN id_token TEXT;
+   CREATE TABLE administrator (
+     only_one INTEGER PRIMARY KEY CHECK (only_one = 1),
+     person TEXT NOT NULL,
+     email TEXT NOT NULL,
+     client TEXT NOT NULL
+   ) STRICT;`,
 ]
 
 /** The Hub's own data, in one file. The `coreloom` command writes to it too, from its own process. */

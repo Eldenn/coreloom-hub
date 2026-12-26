@@ -2,6 +2,7 @@
 // apps back when that person signs out.
 import { randomUUID } from 'node:crypto'
 import { createServer } from 'node:http'
+import { text } from 'node:stream/consumers'
 
 const { APP_URL, CLIENT_SECRET } = process.env
 const ISSUER = `${APP_URL}/oidc`
@@ -24,10 +25,12 @@ createServer(async (request, response) => {
     return response.writeHead(302, { location: back.href }).end()
   }
   if (url.pathname === '/token') {
-    // Without a secret of its own, it takes any: the Hub does not declare apps to Auth yet.
-    if (CLIENT_SECRET && request.headers.authorization !== `Bearer ${CLIENT_SECRET}`)
+    if (request.headers.authorization !== `Basic ${btoa(`notes:${CLIENT_SECRET}`)}`) {
       return json({}, 401)
-    return codes.delete(url.searchParams.get('code')) ? json({ sub: 'ada' }) : json({}, 400)
+    }
+    const form = new URLSearchParams(await text(request))
+    const claims = Buffer.from(JSON.stringify({ email: 'ada' })).toString('base64url')
+    return codes.delete(form.get('code')) ? json({ id_token: `.${claims}.` }) : json({}, 400)
   }
   if (url.pathname === '/logout') {
     const answers = await Promise.all(

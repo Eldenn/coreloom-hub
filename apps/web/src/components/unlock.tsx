@@ -1,18 +1,28 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { LockKeyhole } from 'lucide-react'
-import type { FormEvent } from 'react'
+import { type FormEvent, useState } from 'react'
 import { ErrorAlert } from '@/components/error-alert'
+import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Card, CardDescription, CardHeader, CardIcon, CardTitle } from '@/components/ui/card'
-import { Field, FieldLabel } from '@/components/ui/field'
+import { Field, FieldLabel, FieldSeparator } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
-import { openSession } from '@/lib/api'
+import { openSession, sessionQuery } from '@/lib/api'
 import { useAppI18n } from '@/lib/app-i18n'
 
-/** Shown instead of every screen until the person has typed the code of the terminal. */
+type SignInError = 'refused' | 'expired' | 'failed'
+
+function readSignInError(): SignInError | undefined {
+  const value = new URLSearchParams(window.location.search).get('sign_in')
+  return value === 'refused' || value === 'expired' || value === 'failed' ? value : undefined
+}
+
+/** Shown instead of every screen until the Hub knows who is there. */
 export function Unlock() {
   const { unlock } = useAppI18n().messages
   const queryClient = useQueryClient()
+  const { data: session } = useQuery(sessionQuery)
+  const [signInError] = useState(readSignInError)
   const { mutate, isPending, error } = useMutation({
     mutationFn: openSession,
     onSuccess: () => queryClient.resetQueries(),
@@ -34,6 +44,21 @@ export function Unlock() {
           </CardTitle>
           <CardDescription>{unlock.description}</CardDescription>
         </CardHeader>
+        {signInError && (
+          <Alert variant="destructive">
+            <AlertDescription>{unlock.signIn[signInError]}</AlertDescription>
+          </Alert>
+        )}
+        {session?.account && (
+          <>
+            <Button asChild>
+              <a href="/api/session/login">{unlock.account}</a>
+            </Button>
+            <FieldSeparator className="*:data-[slot=field-separator-content]:bg-card">
+              {unlock.orCode}
+            </FieldSeparator>
+          </>
+        )}
         <p className="text-[14px] text-fg-secondary">
           {unlock.how}{' '}
           <code className="rounded-sm bg-inset px-1.5 py-0.5 font-mono text-[13px] whitespace-nowrap text-foreground">
@@ -55,7 +80,11 @@ export function Unlock() {
             />
           </Field>
           <ErrorAlert error={error} />
-          <Button type="submit" disabled={isPending}>
+          <Button
+            type="submit"
+            variant={session?.account ? 'outline' : 'default'}
+            disabled={isPending}
+          >
             {unlock.submit}
           </Button>
         </form>

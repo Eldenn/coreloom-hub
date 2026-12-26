@@ -6,10 +6,12 @@ const STATUS = {
   'wrong-code': 401,
   'other-site': 403,
   'unknown-app': 404,
+  'no-accounts': 409,
   busy: 409,
   'not-ready': 409,
   required: 409,
   'missing-setting': 422,
+  'weak-password': 422,
   'engine-failed': 502,
   'engine-unreachable': 503,
 } as const

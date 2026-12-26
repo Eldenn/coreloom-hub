@@ -1,6 +1,7 @@
 import { useSuspenseQuery } from '@tanstack/react-query'
 import { createFileRoute, Link } from '@tanstack/react-router'
 import { PackageOpen, TriangleAlert } from 'lucide-react'
+import { AccountPrompt } from '@/components/account-prompt'
 import { MessagePage } from '@/components/message-page'
 import { Page } from '@/components/page'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
@@ -8,7 +9,7 @@ import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { LogViewer } from '@/components/ui/log-viewer'
 import { StatusIndicator, type StatusTone } from '@/components/ui/status-indicator'
-import { type Installation, installationQuery } from '@/lib/api'
+import { canOpen, type Installation, installationQuery } from '@/lib/api'
 import { useAppI18n } from '@/lib/app-i18n'
 
 export const Route = createFileRoute('/installation')({ component: InstallationPage })
@@ -46,21 +47,22 @@ function InstallationPage() {
       title={t[status](app.name)}
       description={status === 'running' ? t.leave : undefined}
       actions={
-        status === 'done' ? (
-          <Button asChild>
-            <a href={app.url}>{t.open(app.name)}</a>
-          </Button>
-        ) : (
-          status === 'failed' && (
-            <Button asChild variant="outline">
-              <Link to="/install/$id" params={{ id: app.id }}>
-                {t.retry}
-              </Link>
-            </Button>
-          )
-        )
+        status === 'done'
+          ? canOpen(app) && (
+              <Button asChild>
+                <a href={app.url}>{t.open(app.name)}</a>
+              </Button>
+            )
+          : status === 'failed' && (
+              <Button asChild variant="outline">
+                <Link to="/install/$id" params={{ id: app.id }}>
+                  {t.retry}
+                </Link>
+              </Button>
+            )
       }
     >
+      {status === 'done' && <AccountPrompt />}
       {status === 'failed' && (
         <Alert variant="destructive">
           <TriangleAlert aria-hidden="true" />

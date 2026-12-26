@@ -7,6 +7,12 @@ import { Refusal } from '#app/shared/exceptions/refusal'
 const appsOutput = vine.create(
   vine.array(vine.object({ id: vine.string(), version: vine.string(), running: vine.boolean() })),
 )
+const credentialsOutput = vine.create({ clientId: vine.string(), clientSecret: vine.string() })
+const personOutput = vine.create({
+  ok: vine.boolean(),
+  id: vine.string().optional(),
+  rules: vine.array(vine.string()).optional(),
+})
 const refusalOutput = vine.create({ message: vine.string() })
 const eventOutput = vine.create({
   type: vine.enum(['step', 'log', 'done', 'error'] as const),
@@ -23,6 +29,16 @@ export type EngineInstallation = {
   settings: Record<string, string>
   features: string[]
 }
+/** What an app needs to let people sign in with Coreloom Auth. */
+export type Credentials = { clientId: string; clientSecret: string }
+export type DeclaredApp = {
+  id: string
+  name: string
+  url: string
+  callback: string
+  backchannelLogout: string
+}
+export type Person = { email: string; password: string; name?: string | undefined }
 export type Watcher = { onStage: (stage: EngineStage) => void; onLine: (line: string) => void }
 
 /** The only way for the Hub to act on Docker: the short list of what the engine accepts. */
@@ -81,5 +97,23 @@ export class EngineClient {
 
   async uninstall(id: string, options: { data: boolean }): Promise<void> {
     await this.#run('DELETE', `/apps/${id}`, options)
+  }
+
+  /** Lets people sign in to an app with Coreloom Auth. The same credentials when run again. */
+  async declare(app: DeclaredApp): Promise<Credentials> {
+    return credentialsOutput.validate(await this.#run('POST', '/accounts/declare', app))
+  }
+
+  async withdraw(id: string): Promise<void> {
+    await this.#run('POST', '/accounts/withdraw', { id })
+  }
+
+  /** Creates an account, or changes its password. Answers with its id. */
+  async savePerson(person: Person): Promise<string> {
+    const answer = await personOutput.validate(
+      await this.#run('POST', '/accounts/save-person', person),
+    )
+    if (answer.ok && answer.id !== undefined) return answer.id
+    throw new Refusal('weak-password', (answer.rules ?? []).join(' '))
   }
 }

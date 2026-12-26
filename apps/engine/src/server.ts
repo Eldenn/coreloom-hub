@@ -2,7 +2,7 @@ import { chmod, mkdir, rm } from 'node:fs/promises'
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
 import path from 'node:path'
 import { z } from 'zod'
-import { type Engine, Refusal } from './engine.ts'
+import { ACCOUNTS_COMMANDS, type Engine, Refusal } from './engine.ts'
 
 const MAX_BODY_BYTES = 1024 ** 2
 
@@ -12,6 +12,8 @@ const installation = z.strictObject({
   settings: z.record(z.string(), z.string()).default({}),
   features: z.array(z.string()).default([]),
 })
+/** Coreloom Auth checks it. */
+const anyObject = z.record(z.string(), z.unknown())
 const removal = z.strictObject({ data: z.boolean().default(false) })
 
 async function readBody<Output>(request: IncomingMessage, schema: z.ZodType<Output>) {
@@ -57,6 +59,10 @@ async function handle(engine: Engine, request: IncomingMessage, response: Server
   if (operation === 'POST /apps') {
     const body = await readBody(request, installation)
     return stream(response, (send) => engine.install(body, send))
+  }
+  const command = ACCOUNTS_COMMANDS.find((name) => operation === `POST /accounts/${name}`)
+  if (command) {
+    return answer(response, 200, await engine.accounts(command, await readBody(request, anyObject)))
   }
   const [, id = '', action] =
     /^\/apps\/(coreloom-[a-z0-9-]+)(?:\/(start|stop))?$/.exec(request.url ?? '') ?? []

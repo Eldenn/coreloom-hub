@@ -12,6 +12,7 @@ can reach that file: the Hub is the one that knows who is asking.
 | `POST /apps` | Installs one from `{ manifest, compose, settings, features }`. Answers one JSON object per line: `step`, `log`, then `done` or `error` |
 | `POST /apps/:id/start`, `/stop` | Starts or stops one |
 | `DELETE /apps/:id` | Uninstalls one. Keeps its data, unless the body is `{ "data": true }` |
+| `POST /accounts/:command` | Asks Coreloom Auth to `declare` or `withdraw` an app, or to `save-person`. The body and the answer are its own |
 | `GET /health` | Whether the engine answers |
 
 It checks both files again with `packages/manifest`, refuses an app whose requirements are missing, and

@@ -26,7 +26,9 @@ fi
 
 release() {
   docker build --quiet --target hub --build-arg "HUB_VERSION=$1" --tag coreloom-hub-test:real .
-  # The Hub as it is released, but for the apps it offers.
+  # The Hub as it is released, with one more app in its catalog.
+  mkdir -p "$work/catalog"
+  cp -R "${TEST_CATALOG:-catalog}/." "$work/catalog"
   node scripts/test-apps.mjs catalog "$work/catalog"
   printf 'FROM coreloom-hub-test:real\nCOPY . /app/catalog\n' |
     docker build --quiet --file - --tag "coreloom-hub-test:$1" "$work/catalog"
