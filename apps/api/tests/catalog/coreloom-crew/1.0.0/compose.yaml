@@ -1,0 +1,13 @@
+services:
+  web:
+    image: web@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+    environment:
+      APP_URL: ${APP_URL}
+      ISSUER: ${ISSUER}
+      CLIENT_ID: ${CLIENT_ID}
+      CLIENT_SECRET: ${CLIENT_SECRET}
+      TEAM: ${TEAM}
+      API_KEY: ${API_KEY}
+  search:
+    image: search@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+    profiles: [search]

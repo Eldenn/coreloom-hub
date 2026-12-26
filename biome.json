@@ -10,6 +10,7 @@
       "**",
       "!apps/web/src/routeTree.gen.ts",
       "!apps/web/src/components/ui",
+      "!apps/web/src/lib/i18n.tsx",
       "!apps/web/src/lib/utils.ts",
       "!apps/web/src/styles"
     ]
@@ -34,6 +35,16 @@
     }
   },
   "overrides": [
+    {
+      "includes": ["apps/api/app/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "useImportType": "off"
+          }
+        }
+      }
+    },
     {
       "includes": ["apps/engine/tests/**", "packages/manifest/tests/**", "scripts/**"],
       "linter": {

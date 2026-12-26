@@ -15,6 +15,7 @@ export default defineConfig({
   server: {
     port: 5176,
     strictPort: true,
-    proxy: { '/api': 'http://localhost:3335' },
+    // The API compares the address of the page with the one it is asked at: keep it.
+    proxy: { '/api': { target: 'http://localhost:3335', changeOrigin: false } },
   },
 })

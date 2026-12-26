@@ -25,7 +25,11 @@ if docker compose ls --all --quiet | grep -qx coreloom-hub; then
 fi
 
 release() {
-  docker build --quiet --target hub --build-arg "HUB_VERSION=$1" --tag "coreloom-hub-test:$1" .
+  docker build --quiet --target hub --build-arg "HUB_VERSION=$1" --tag coreloom-hub-test:real .
+  # The Hub as it is released, but for the apps it offers.
+  node scripts/test-apps.mjs catalog "$work/catalog"
+  printf 'FROM coreloom-hub-test:real\nCOPY . /app/catalog\n' |
+    docker build --quiet --file - --tag "coreloom-hub-test:$1" "$work/catalog"
   docker build --quiet --target engine --tag "coreloom-hub-engine-test:$1" .
   sh scripts/render-release.sh "$1" "coreloom-hub-test:$1" "coreloom-hub-engine-test:$1" "$work/release"
 }
@@ -66,6 +70,10 @@ step "Only the address of the Hub answers, and only from this machine"
 [ "$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:$HUB_HTTP_PORT/")" = 404 ]
 [ "$(docker port coreloom-hub-traefik-1)" = "$HUB_HTTP_PORT/tcp -> 127.0.0.1:$HUB_HTTP_PORT" ]
 [ "$(stat -c %a "$installed/.env")" = 600 ]
+
+step "Closed without a code"
+[ "$(curl -s -o /dev/null -w '%{http_code}' "$hub/api/apps")" = 401 ]
+"$cli" hub unlock | grep -Eq '^Code: [A-Z0-9]{4}-[A-Z0-9]{4} '
 
 step "Install two apps that sign people in with each other"
 node scripts/test-apps.mjs install

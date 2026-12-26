@@ -12,11 +12,11 @@ updates them. It is one image: an AdonisJS API that also serves a React web app,
 | Path | What | State |
 | --- | --- | --- |
 | `install/` | The installer, what it starts, and the `coreloom` command | here |
-| `apps/api` | AdonisJS 7: catalog, plans, settings | started |
-| `apps/web` | Vite, React, TanStack and Coreloom UI | started |
+| `apps/api` | AdonisJS 7: who may enter, catalog, plans, settings (SQLite) | here |
+| `apps/web` | Vite, React, TanStack and Coreloom UI | here |
 | `packages/manifest` | What an app says about itself, and how dependencies are worked out | here |
 | `apps/engine` | Installs the apps: the only part that talks to Docker | here |
-| `catalog/` | The published versions of each app | planned |
+| `catalog/` | The published versions of each app, shipped in the Hub's image | empty |
 
 ## Rules
 
@@ -28,6 +28,8 @@ updates them. It is one image: an AdonisJS API that also serves a React web app,
   `app/health/controllers/health-controller.ts`. What several domains share goes in `app/shared/`.
 - Build interfaces with [Coreloom UI](https://github.com/Eldenn/coreloom-ui), and give every new
   string in English and French. `apps/web/src/components/ui` comes from there: change it there first.
+  `src/lib/i18n.tsx` is cut down to the texts these components read.
+- In `apps/api`, import a class that is injected as a value, not with `import type`.
 - Write the scripts of `install/` for any POSIX shell: people run them on machines we never see.
 - Comment only to explain why.
 
@@ -39,7 +41,9 @@ updates them. It is one image: an AdonisJS API that also serves a React web app,
   option there only when an app needs it and it cannot reach the machine or another app.
 - Give Docker what `parseCompose` returns, never the text it was read from, and on its standard input:
   with the settings in it, it must never be written on the disk.
-- Nothing that acts on the machine may be reachable before the Hub knows who is asking.
+- Every address of the API but `/health` and `/session` needs a session. An installed app is on the
+  same site as the Hub: keep `SameOriginMiddleware` on everything that changes something.
+- The secrets of an app live as long as its data. Losing them locks the app out of it.
 - On a PC, publish ports on `127.0.0.1` only.
 - An update never replaces the key in `~/.coreloom/hub/.env`: what it encrypts would be lost.
 - Never commit a secret or a `.env` file, and never write a secret in a log.

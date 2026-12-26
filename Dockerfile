@@ -24,8 +24,12 @@ CMD ["node", "build/main.js"]
 
 FROM node:26.3.0-alpine AS hub
 ARG HUB_VERSION
-ENV NODE_ENV=production HOST=0.0.0.0 PORT=3333 HUB_VERSION=$HUB_VERSION
+ENV NODE_ENV=production HOST=0.0.0.0 PORT=3333 HUB_VERSION=$HUB_VERSION \
+  HUB_DATABASE=/data/hub.sqlite HUB_CATALOG=catalog ENGINE_SOCKET=/run/engine/engine.sock
+# A new volume takes the owner of the folder it covers.
+RUN mkdir /data && chown node:node /data
 COPY --from=build /repo/apps/api/build /app
+COPY catalog /app/catalog
 WORKDIR /app
 USER node
 EXPOSE 3333

@@ -83,6 +83,9 @@ main() {
   [ "$port" = 80 ] || url=$url:$port
   echo
   echo "Coreloom Hub is ready: $url"
+  # The Hub opens to whoever can read this terminal.
+  docker compose --project-directory "$dir" exec -T hub node ace.js hub:unlock
+  echo
   case ":$PATH:" in
     *":$bin:"*) echo "From a terminal: coreloom hub status" ;;
     *) echo "From a terminal: $bin/coreloom hub status (add $bin to your PATH to shorten it)" ;;
