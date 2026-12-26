@@ -41,7 +41,10 @@ test('answers', async () => {
 test('ends a refused installation with its reason', async () => {
   const { status, body } = await ask('POST', '/apps', '{"manifest":"{}","compose":""}')
   expect(status).toBe(200)
-  expect(JSON.parse(body)).toMatchObject({ type: 'error', message: expect.stringMatching(/^coreloom\.yaml/) })
+  expect(JSON.parse(body)).toMatchObject({
+    type: 'error',
+    message: expect.stringMatching(/^coreloom\.yaml/),
+  })
 })
 
 test.each([
