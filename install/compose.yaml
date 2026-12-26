@@ -44,13 +44,18 @@ services:
     restart: unless-stopped
     environment:
       APP_KEY: ${HUB_APP_KEY:?}
+      HUB_HTTP_PORT: ${HUB_HTTP_PORT:?}
+    volumes:
+      - hub-data:/data
+      # The file the engine listens on: only the Hub is given it.
+      - engine:/run/engine:ro
     read_only: true
     tmpfs: [/tmp]
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
 
   # The only one with access to Docker, so with full power over this machine. It listens on a file
-  # in the volume "engine", not on the network.
+  # that it shares with the Hub alone, not on the network.
   engine:
     image: __ENGINE_IMAGE__
     restart: unless-stopped
@@ -69,4 +74,5 @@ services:
 volumes:
   engine:
   engine-data:
+  hub-data:
   routes:

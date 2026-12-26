@@ -4,6 +4,7 @@ export const http = defineConfig({
   generateRequestId: true,
   cookie: {
     httpOnly: true,
-    sameSite: 'lax',
+    // No other site has a reason to open the Hub on someone's behalf.
+    sameSite: 'strict',
   },
 })

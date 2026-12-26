@@ -3,9 +3,8 @@
 Installs, connects and updates the Coreloom apps on a machine that runs Docker. You choose an app,
 and the Hub adds the ones it depends on.
 
-**Status: foundation.** The Hub installs itself and opens on an empty page. What an app must publish
-to be installed is settled, in [`packages/manifest`](packages/manifest/README.md), and
-[`apps/engine`](apps/engine/README.md) can install it. The page to ask for it comes next.
+**Status: no app to install yet.** The Hub installs, starts, stops and uninstalls the apps of its
+[catalog](catalog/README.md), which is still empty. Coreloom Auth comes first, then updates.
 
 ## Install
 
@@ -16,7 +15,8 @@ There is no release yet. Once there is one, on Linux or in WSL2, with Docker 28.
 curl -fsSL https://github.com/Eldenn/coreloom-hub/releases/latest/download/install.sh | sh
 ```
 
-Then open http://hub.coreloom.localhost. Only this machine can. If port 80 is taken, put
+Then open http://hub.coreloom.localhost, with the code shown in the terminal. It works once, for 15
+minutes, and opens the Hub for 12 hours. Only this machine can reach it. If port 80 is taken, put
 `HUB_HTTP_PORT=8080` before `sh`, and add `:8080` to the address. The port cannot change once apps are
 installed: they know their addresses with it.
 
@@ -26,6 +26,7 @@ key that encrypts what the Hub stores, so keep it.
 | Command | What it does |
 | --- | --- |
 | `coreloom hub status` | Shows whether the Hub runs |
+| `coreloom hub unlock` | Gives a new code |
 | `coreloom hub start`, `stop` | Starts or stops the Hub, not the installed apps |
 | `coreloom hub logs` | Follows its logs |
 | `coreloom hub uninstall` | Removes it, and keeps its settings. Refuses while apps are installed |
@@ -37,8 +38,12 @@ Needs Node 26.3.0 and pnpm 11.5.2 (`mise install` brings both).
 ```bash
 pnpm install
 cp apps/api/.env.example apps/api/.env && (cd apps/api && node ace generate:key)
+pnpm build           # the packages the API needs
 pnpm dev             # http://localhost:5176
 ```
+
+Without the engine, the pages say that it does not answer. To see the whole Hub with two small apps to
+install, use `KEEP=1 pnpm test:install`.
 
 | Command | What it does |
 | --- | --- |

@@ -1,4 +1,5 @@
 import { createContext, type ReactNode, use, useLayoutEffect, useState } from 'react'
+import { CoreloomI18nProvider } from '@/lib/i18n'
 import { initialLocale, storeLocale } from '@/lib/locale'
 import { type Locale, MESSAGES, type Messages } from '@/messages'
 
@@ -26,7 +27,7 @@ export function AppI18nProvider({ children }: { children: ReactNode }) {
 
   return (
     <AppI18nContext value={{ locale, messages: MESSAGES[locale], switchLocale }}>
-      {children}
+      <CoreloomI18nProvider locale={locale}>{children}</CoreloomI18nProvider>
     </AppI18nContext>
   )
 }

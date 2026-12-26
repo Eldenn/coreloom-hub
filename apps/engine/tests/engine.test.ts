@@ -127,6 +127,17 @@ describe('install', () => {
     expect(events).toContainEqual({ type: 'log', line: 'started with •••' })
   })
 
+  test('says why it failed, without the secrets', async () => {
+    answers = (call) => {
+      if (call.includes('up --detach')) return new Error('exited with a-long-password')
+      return call.includes(' logs ') ? 'web-1 | bad password: a-long-password' : undefined
+    }
+    const events: Progress[] = []
+    const attempt = engineWith().install(AUTH, (event) => events.push(event))
+    await expect(attempt).rejects.toThrow('exited with •••')
+    expect(events).toContainEqual({ type: 'log', line: 'web-1 | bad password: •••' })
+  })
+
   test('starts the chosen features only', async () => {
     await install(engineWith(), { ...AUTH, features: ['search'] })
     expect(calls.find((call) => call.includes('up --detach'))).toContain('--profile search')

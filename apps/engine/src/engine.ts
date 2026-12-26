@@ -26,6 +26,7 @@ export type AppState = { id: string; version: string; running: boolean }
 export class Refusal extends Error {}
 
 const START_TIMEOUT_SECONDS = '300'
+const LOG_TAIL = '40'
 
 type Dependencies = { docker: Docker; config: Config; checkHealth?: typeof waitUntilHealthy }
 
@@ -87,14 +88,12 @@ export class Engine {
       const { id } = manifest
       const profiles = request.features.flatMap((feature) => ['--profile', feature])
       const secrets = Object.values(request.settings).filter((value) => value.length >= 8)
+      const hide = (text: string) => secrets.reduce((it, one) => it.replaceAll(one, '•••'), text)
+      const log = (line: string) => report({ type: 'log', line: hide(line) })
       const run = (args: readonly string[]) =>
         this.#compose(id, ['--file', '-', ...profiles, '--progress', 'plain', ...args], {
           input: file,
-          onLine: (line) =>
-            report({
-              type: 'log',
-              line: secrets.reduce((text, it) => text.replaceAll(it, '•••'), line),
-            }),
+          onLine: log,
         })
       // Volumes left by a previous installation hold data: a failure must not take them away.
       const hadData = (await this.#volumesOf(id)) !== ''
@@ -115,10 +114,15 @@ export class Engine {
         })
         await this.#registry.add(id, request.manifest)
       } catch (error) {
+        // Why an app did not start is in what it wrote, which is about to go.
+        const written = await this.#compose(id, ['logs', '--no-color', '--tail', LOG_TAIL]).catch(
+          () => '',
+        )
+        for (const line of written.split('\n').filter(Boolean)) log(line)
         await this.#erase(id, { data: !hadData }).catch((left: unknown) => {
-          report({ type: 'log', line: `Something was left behind. ${left}` })
+          log(`Something was left behind. ${left}`)
         })
-        throw error
+        throw new Error(hide(error instanceof Error ? error.message : String(error)))
       }
     })
   }

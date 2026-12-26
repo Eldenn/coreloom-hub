@@ -9,6 +9,7 @@ usage() {
 Usage: coreloom hub <command>
 
   status     show whether the Hub runs
+  unlock     give a code that opens the Hub, once
   start      start the Hub
   stop       stop the Hub; the installed apps keep working
   logs       follow the logs of the Hub
@@ -37,6 +38,7 @@ case $2 in
     compose restart engine
     compose up --detach --wait
     ;;
+  unlock) compose exec -T hub node ace.js hub:unlock ;;
   # Not Traefik: it also carries the addresses of the installed apps.
   stop) compose stop hub engine ;;
   logs) compose logs --follow --tail 100 ;;

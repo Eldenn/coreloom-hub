@@ -1,0 +1,10 @@
+schema: 1
+id: coreloom-auth
+name: Coreloom Auth
+description: { en: One account for every app., fr: Un compte pour toutes les applications. }
+version: 1.0.0
+resources: { memory: 512MB, disk: 1GB }
+web: { service: web, port: 80 }
+health: /health
+settings:
+  - { key: DB_PASSWORD, type: generated }

@@ -1,0 +1,8 @@
+schema: 1
+id: coreloom-next
+name: Coreloom Next
+description: { en: Not ready., fr: Pas prêt. }
+version: 2.0.0-beta.1
+resources: { memory: 1MB, disk: 1MB }
+web: { service: web, port: 80 }
+health: /health

@@ -3,8 +3,8 @@
 Installs, starts, stops and uninstalls apps. It is the only part of the Hub with access to Docker, so
 it runs in a container of its own, and does only what is listed here.
 
-It listens on a file, `/run/engine/engine.sock`, in a volume no other container has yet. The Hub will
-be given it once it knows who is asking.
+It listens on a file, `/run/engine/engine.sock`, in a volume that only the Hub shares. It trusts who
+can reach that file: the Hub is the one that knows who is asking.
 
 | Request | What it does |
 | --- | --- |

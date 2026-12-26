@@ -6,6 +6,7 @@
     "paths": {
       "#app/*": ["./app/*.js"],
       "#config/*": ["./config/*.js"],
+      "#providers/*": ["./providers/*.js"],
       "#start/*": ["./start/*.js"],
       "#tests/*": ["./tests/*.js"]
     }

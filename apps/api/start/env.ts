@@ -14,6 +14,14 @@ export default await Env.create(new URL('../', import.meta.url), {
     'silent',
   ] as const),
   APP_KEY: Env.schema.string(),
+  /** The port of this machine that leads to the Hub, and so to the apps. */
+  HUB_HTTP_PORT: Env.schema.number(),
+  /** Where the Hub keeps its own data. */
+  HUB_DATABASE: Env.schema.string(),
+  /** The apps it can install. */
+  HUB_CATALOG: Env.schema.string(),
+  /** The file the engine listens on. */
+  ENGINE_SOCKET: Env.schema.string(),
   /** Set in the image when it is released. */
   HUB_VERSION: Env.schema.string.optional(),
 })

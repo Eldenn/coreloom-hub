@@ -1,10 +1,10 @@
 // Asks an installed engine for two small apps, then signs in from one to the other. This is what the
 // whole Hub rests on: one address that means the same thing in a browser and in a container.
-// Usage: node scripts/test-apps.mjs install | check | sign-in | uninstall
+// Usage: node scripts/test-apps.mjs install | check | catalog <folder> | sign-in | uninstall
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import { once } from 'node:events'
-import { readFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { request } from 'node:http'
 import { connect } from 'node:net'
 import { text } from 'node:stream/consumers'
@@ -92,7 +92,7 @@ const auth = () => ({
       { key: 'APP_URL', type: 'derived', from: 'app.url' },
       { key: 'CLIENT_SECRET', type: 'generated' },
     ],
-    environment: { ISSUER: '${APP_URL}', CLIENT_SECRET: '${CLIENT_SECRET}' },
+    environment: { APP_URL: '${APP_URL}', CLIENT_SECRET: '${CLIENT_SECRET}' },
   }),
   settings: { APP_URL: address('auth'), CLIENT_SECRET: 'the-secret-of-notes' },
 })
@@ -115,7 +115,12 @@ const notes = (secret = 'the-secret-of-notes') => ({
     },
   }),
   settings: {
-    ...{ APP_URL: address('notes'), ISSUER: address('auth'), CLIENT_SECRET: secret, GREETING },
+    ...{
+      APP_URL: address('notes'),
+      ISSUER: `${address('auth')}/oidc`,
+      CLIENT_SECRET: secret,
+      GREETING,
+    },
   },
 })
 
@@ -156,6 +161,23 @@ async function check() {
 }
 
 const steps = {
+  /** The same two apps, for a Hub to offer. */
+  catalog(folder) {
+    const open = app('auth', {
+      settings: [{ key: 'APP_URL', type: 'derived', from: 'app.url' }],
+      environment: { APP_URL: '${APP_URL}' },
+    })
+    for (const [id, { manifest, compose }] of [
+      ['coreloom-auth', open],
+      ['coreloom-notes', notes()],
+    ]) {
+      const release = `${folder}/${id}/1.0.0`
+      mkdirSync(release, { recursive: true })
+      writeFileSync(`${release}/coreloom.yaml`, manifest)
+      writeFileSync(`${release}/compose.yaml`, compose)
+    }
+  },
+
   async install() {
     assert.match(install(notes()).message, /needs coreloom-auth \^1\.0\.0 first/)
 
@@ -170,7 +192,7 @@ const steps = {
 
     // An address that leads nowhere: the app cannot start, and leaves nothing behind.
     const broken = notes()
-    broken.settings.ISSUER = address('nowhere')
+    broken.settings.ISSUER = `${address('nowhere')}/oidc`
     assert.equal(install(broken).type, 'error')
     assert.equal(filesOf('volume', 'coreloom-notes'), '')
     assert.equal(filesOf('network', 'coreloom-notes'), '')
@@ -215,7 +237,7 @@ const steps = {
     assert.equal(engine('DELETE', '/apps/coreloom-notes').status, 200)
     assert.notEqual(filesOf('volume', 'coreloom-notes'), '')
     const broken = notes()
-    broken.settings.ISSUER = address('nowhere')
+    broken.settings.ISSUER = `${address('nowhere')}/oidc`
     assert.equal(install(broken).type, 'error')
     assert.notEqual(filesOf('volume', 'coreloom-notes'), '')
     assert.deepEqual(install(notes()), { type: 'done' })
@@ -229,8 +251,8 @@ const steps = {
   },
 }
 
-const [step] = process.argv.slice(2)
+const [step, ...args] = process.argv.slice(2)
 if (!Object.hasOwn(steps, step))
-  throw new Error('Usage: test-apps.mjs install | check | sign-in | uninstall')
-await steps[step]()
+  throw new Error('Usage: test-apps.mjs install | check | catalog <folder> | sign-in | uninstall')
+await steps[step](...args)
 console.log(`${step}: ok`)

@@ -1,24 +1,79 @@
-import { useQuery } from '@tanstack/react-query'
-import { createFileRoute } from '@tanstack/react-router'
-import { PackageOpen, Unplug } from 'lucide-react'
+import { useSuspenseQuery } from '@tanstack/react-query'
+import { createFileRoute, Link } from '@tanstack/react-router'
+import { PackageOpen } from 'lucide-react'
+import { AppStatus } from '@/components/apps/app-status'
 import { MessagePage } from '@/components/message-page'
+import { Page } from '@/components/page'
 import { Button } from '@/components/ui/button'
-import { healthQuery } from '@/lib/api'
+import {
+  Card,
+  CardAction,
+  CardDescription,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from '@/components/ui/card'
+import { appsQuery, type InstalledApp } from '@/lib/api'
 import { useAppI18n } from '@/lib/app-i18n'
 
-export const Route = createFileRoute('/')({ component: Home })
+export const Route = createFileRoute('/')({ component: MyApps })
 
-function Home() {
-  const { home, unreachable } = useAppI18n().messages
-  const { isError, isFetching, refetch } = useQuery(healthQuery)
-  if (!isError) {
-    return <MessagePage icon={PackageOpen} title={home.title} description={home.description} />
+function MyApps() {
+  const { locale, messages } = useAppI18n()
+  const { apps: t } = messages
+  const { data } = useSuspenseQuery(appsQuery)
+  const installed = data.flatMap((app): InstalledApp[] =>
+    app.installed ? [{ ...app, installed: app.installed }] : [],
+  )
+  if (installed.length === 0) {
+    return (
+      <MessagePage icon={PackageOpen} title={t.emptyTitle} description={t.emptyDescription}>
+        <Button asChild>
+          <Link to="/catalog">{t.toCatalog}</Link>
+        </Button>
+      </MessagePage>
+    )
   }
   return (
-    <MessagePage icon={Unplug} title={unreachable.title} description={unreachable.description}>
-      <Button type="button" variant="outline" disabled={isFetching} onClick={() => void refetch()}>
-        {unreachable.retry}
-      </Button>
-    </MessagePage>
+    <Page title={t.title}>
+      <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {installed.map((app) => (
+          <li key={app.id}>
+            <Card className="h-full">
+              <CardHeader>
+                <CardTitle asChild>
+                  <h2>{app.name}</h2>
+                </CardTitle>
+                <CardDescription>{app.description[locale]}</CardDescription>
+                <CardAction>
+                  <AppStatus running={app.installed.running} />
+                </CardAction>
+              </CardHeader>
+              <CardFooter className="mt-auto justify-between">
+                <span>{messages.version(app.installed.version)}</span>
+                <span className="flex gap-2">
+                  <Button asChild variant="ghost" size="sm">
+                    <Link
+                      to="/apps/$id"
+                      params={{ id: app.id }}
+                      aria-label={`${t.manage} ${app.name}`}
+                    >
+                      {t.manage}
+                    </Link>
+                  </Button>
+                  {app.installed.running && (
+                    <Button asChild size="sm">
+                      <a href={app.installed.url} aria-label={`${t.open} ${app.name}`}>
+                        {t.open}
+                      </a>
+                    </Button>
+                  )}
+                </span>
+              </CardFooter>
+            </Card>
+          </li>
+        ))}
+      </ul>
+    </Page>
   )
 }
