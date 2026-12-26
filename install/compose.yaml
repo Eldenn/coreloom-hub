@@ -2,33 +2,42 @@
 name: coreloom-hub
 
 services:
-  # Sends each address to the right app. It has no access to Docker: its routes are files.
+  # Sends each address to the right app. It has no access to Docker: its routes are files, and the
+  # engine puts it in the network of each app.
   traefik:
     image: traefik:v3.8.3
     restart: unless-stopped
     command:
       - --global.checknewversion=false
       - --global.sendanonymoususage=false
-      - --entrypoints.web.address=:8080
-      - --entrypoints.ping.address=:8082
+      # The same port inside and outside: an address must mean the same thing in both.
+      - --entrypoints.web.address=:${HUB_HTTP_PORT:?}
+      - --entrypoints.ping.address=:65535
       - --ping.entrypoint=ping
       - --providers.file.directory=/etc/traefik/routes
     # Only this machine can open the Hub.
     ports:
-      - "127.0.0.1:${HUB_HTTP_PORT:?}:8080"
+      - "127.0.0.1:${HUB_HTTP_PORT:?}:${HUB_HTTP_PORT:?}"
     volumes:
-      - ./routes:/etc/traefik/routes:ro
+      - routes:/etc/traefik/routes:ro
     depends_on:
       hub:
         condition: service_healthy
+      engine:
+        condition: service_healthy
     healthcheck:
-      test: ["CMD", "traefik", "healthcheck", "--ping", "--ping.entrypoint=ping", "--entrypoints.ping.address=:8082"]
+      test: ["CMD", "traefik", "healthcheck", "--ping", "--ping.entrypoint=ping", "--entrypoints.ping.address=:65535"]
       interval: 5s
       timeout: 3s
       retries: 12
     read_only: true
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
+    networks:
+      # Its way out stays the same when it joins the network of an app. Otherwise Docker could move
+      # its port to that network, and cut every open connection.
+      default:
+        gw_priority: 1
 
   hub:
     image: __HUB_IMAGE__
@@ -39,3 +48,25 @@ services:
     tmpfs: [/tmp]
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
+
+  # The only one with access to Docker, so with full power over this machine. It listens on a file
+  # in the volume "engine", not on the network.
+  engine:
+    image: __ENGINE_IMAGE__
+    restart: unless-stopped
+    environment:
+      HUB_HTTP_PORT: ${HUB_HTTP_PORT:?}
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - engine:/run/engine
+      - engine-data:/data
+      - routes:/routes
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+
+volumes:
+  engine:
+  engine-data:
+  routes:

@@ -1,6 +1,12 @@
 export { type Catalog, checkCatalog, versionsOf } from './catalog.ts'
 export { type Compose, parseCompose } from './compose.ts'
-export { AUTH_APP_ID, DERIVED_VALUES, type Manifest, parseManifest } from './manifest.ts'
+export {
+  AUTH_APP_ID,
+  DERIVED_VALUES,
+  type Manifest,
+  parseManifest,
+  subdomainOf,
+} from './manifest.ts'
 export {
   type Conflict,
   dependentsOf,

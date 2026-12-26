@@ -104,3 +104,8 @@ export type Manifest = z.infer<typeof manifestSchema>
 export function parseManifest(source: string): Result<Manifest> {
   return parseYaml(source, manifestSchema)
 }
+
+/** The name of an app in its address: "uml" for coreloom-uml. */
+export function subdomainOf(id: string): string {
+  return id.replace(/^coreloom-/, '')
+}
