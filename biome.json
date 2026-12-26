@@ -33,6 +33,18 @@
       }
     }
   },
+  "overrides": [
+    {
+      "includes": ["packages/manifest/tests/**"],
+      "linter": {
+        "rules": {
+          "suspicious": {
+            "noTemplateCurlyInString": "off"
+          }
+        }
+      }
+    }
+  ],
   "javascript": {
     "parser": {
       "unsafeParameterDecoratorsEnabled": true

@@ -3,8 +3,9 @@
 Installs, connects and updates the Coreloom apps on a machine that runs Docker. You choose an app,
 and the Hub adds the ones it depends on.
 
-**Status: foundation.** The Hub installs itself and opens on an empty page. The catalog and the
-installation of apps come next.
+**Status: foundation.** The Hub installs itself and opens on an empty page. What an app must publish
+to be installed is settled, in [`packages/manifest`](packages/manifest/README.md); installing it comes
+next.
 
 ## Install
 
