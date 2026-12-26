@@ -35,7 +35,7 @@
   },
   "overrides": [
     {
-      "includes": ["packages/manifest/tests/**"],
+      "includes": ["apps/engine/tests/**", "packages/manifest/tests/**", "scripts/**"],
       "linter": {
         "rules": {
           "suspicious": {

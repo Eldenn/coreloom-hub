@@ -38,13 +38,24 @@ jobs:
         with:
           context: .
           push: true
+          target: hub
           platforms: linux/amd64,linux/arm64
           build-args: HUB_VERSION=${{ env.VERSION }}
           tags: ${{ env.IMAGE }}:${{ env.VERSION }}
-      - name: Publish the installer, tied to that exact image
+      - name: Publish the image of the engine
+        id: engine
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          target: engine
+          platforms: linux/amd64,linux/arm64
+          tags: ${{ env.IMAGE }}-engine:${{ env.VERSION }}
+      - name: Publish the installer, tied to those exact images
         env:
           GH_TOKEN: ${{ github.token }}
           DIGEST: ${{ steps.image.outputs.digest }}
+          ENGINE_DIGEST: ${{ steps.engine.outputs.digest }}
         run: |
-          sh scripts/render-release.sh "$VERSION" "$IMAGE@$DIGEST" release
+          sh scripts/render-release.sh "$VERSION" "$IMAGE@$DIGEST" "$IMAGE-engine@$ENGINE_DIGEST" release
           gh release create "$TAG" release/* --generate-notes

@@ -34,7 +34,7 @@ jobs:
   # Installs the Hub with its own script, on a machine that has never seen it.
   install:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4

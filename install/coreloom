@@ -31,11 +31,20 @@ fi
 
 case $2 in
   status) compose ps --all ;;
-  start) compose up --detach --wait ;;
+  start)
+    compose up --detach --wait
+    # Puts Traefik back in the networks of the apps, in case it is a new one.
+    compose restart engine
+    compose up --detach --wait
+    ;;
   # Not Traefik: it also carries the addresses of the installed apps.
-  stop) compose stop hub ;;
+  stop) compose stop hub engine ;;
   logs) compose logs --follow --tail 100 ;;
   uninstall)
+    if [ -n "$(docker ps --all --quiet --filter label=coreloom.app)" ]; then
+      echo "Uninstall the apps first, from the Hub: without it, their addresses stop working." >&2
+      exit 1
+    fi
     compose down
     rm "$dir/compose.yaml"
     echo "The Hub is removed. Its settings are still in $dir."

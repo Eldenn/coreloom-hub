@@ -25,8 +25,9 @@ if docker compose ls --all --quiet | grep -qx coreloom-hub; then
 fi
 
 release() {
-  docker build --quiet --build-arg "HUB_VERSION=$1" --tag "coreloom-hub-test:$1" .
-  sh scripts/render-release.sh "$1" "coreloom-hub-test:$1" "$work/release"
+  docker build --quiet --target hub --build-arg "HUB_VERSION=$1" --tag "coreloom-hub-test:$1" .
+  docker build --quiet --target engine --tag "coreloom-hub-engine-test:$1" .
+  sh scripts/render-release.sh "$1" "coreloom-hub-test:$1" "coreloom-hub-engine-test:$1" "$work/release"
 }
 
 server=
@@ -37,7 +38,10 @@ finish() {
     docker compose --project-name coreloom-hub logs --no-color || true
   fi
   if [ "$status" -ne 0 ] || [ -z "${KEEP:-}" ]; then
-    docker compose --project-name coreloom-hub down || true
+    # The Hub first: Traefik is in the networks of the apps.
+    for project in coreloom-hub coreloom-notes coreloom-auth; do
+      docker compose --project-name "$project" down --volumes || true
+    done
     rm -rf "$work"
   fi
 }
@@ -60,8 +64,11 @@ curl -fsS "$hub/" | grep -q '<div id="root">'
 
 step "Only the address of the Hub answers, and only from this machine"
 [ "$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:$HUB_HTTP_PORT/")" = 404 ]
-[ "$(docker port coreloom-hub-traefik-1)" = "8080/tcp -> 127.0.0.1:$HUB_HTTP_PORT" ]
+[ "$(docker port coreloom-hub-traefik-1)" = "$HUB_HTTP_PORT/tcp -> 127.0.0.1:$HUB_HTTP_PORT" ]
 [ "$(stat -c %a "$installed/.env")" = 600 ]
+
+step "Install two apps that sign people in with each other"
+node scripts/test-apps.mjs install
 
 step "Update: new version, same key and port"
 key=$(grep HUB_APP_KEY "$installed/.env")
@@ -69,6 +76,11 @@ release 0.0.2-test
 curl -fsS "$CORELOOM_RELEASE_URL/install.sh" | env -u HUB_HTTP_PORT sh
 version 0.0.2-test
 [ "$(grep HUB_APP_KEY "$installed/.env")" = "$key" ]
+node scripts/test-apps.mjs check
+if curl -fsS "$CORELOOM_RELEASE_URL/install.sh" | HUB_HTTP_PORT=8499 sh; then
+  echo "The port changed under the apps." >&2
+  exit 1
+fi
 
 step "Stop, start"
 "$cli" hub stop
@@ -76,9 +88,21 @@ if curl -fsS "$hub/api/health" 2>/dev/null; then
   echo "The Hub still answers." >&2
   exit 1
 fi
-docker port coreloom-hub-traefik-1 >/dev/null
+node scripts/test-apps.mjs sign-in
 "$cli" hub start
 version 0.0.2-test
+
+step "A new Traefik finds the apps again"
+docker compose --project-directory "$installed" up --detach --wait --force-recreate traefik
+"$cli" hub start
+node scripts/test-apps.mjs check
+
+step "Uninstall the apps"
+if "$cli" hub uninstall; then
+  echo "The Hub left with apps still installed." >&2
+  exit 1
+fi
+node scripts/test-apps.mjs uninstall
 
 if [ -n "${KEEP:-}" ]; then
   step "The Hub stays at $hub"

@@ -19,10 +19,15 @@ check_docker() {
     fail "Docker is missing. Install it first: https://docs.docker.com/get-started/get-docker/"
   docker info >/dev/null 2>&1 ||
     fail "Docker does not answer. Start it, and check that your user may use it: docker info"
-  # The first version whose `up` can wait for the containers.
+  # The first versions that let a container keep its way out when it joins another network.
+  check_version "Docker Engine" "$(docker version --format '{{.Server.Version}}')" 28.0.0
   compose_version=$(docker compose version --short 2>/dev/null) || fail "Docker Compose is missing."
-  oldest=$(printf '%s\n2.1.1\n' "${compose_version#v}" | sort -V | head -n 1)
-  [ "$oldest" = 2.1.1 ] || fail "Docker Compose $compose_version is too old: 2.1.1 is needed."
+  check_version "Docker Compose" "${compose_version#v}" 2.33.1
+}
+
+check_version() {
+  oldest=$(printf '%s\n%s\n' "$2" "$3" | sort -V | head -n 1)
+  [ "$oldest" = "$3" ] || fail "$1 $2 is too old: $3 is needed."
 }
 
 random_key() {
@@ -38,6 +43,11 @@ write_settings() {
   key=$(read_setting HUB_APP_KEY)
   port=${HUB_HTTP_PORT:-$(read_setting HUB_HTTP_PORT)}
   port=${port:-80}
+  # The apps, and the services they sign in with, know their addresses with the port in it.
+  if [ "$port" != "$(read_setting HUB_HTTP_PORT)" ] &&
+    [ -n "$(docker ps --all --quiet --filter label=coreloom.app)" ]; then
+    fail "the port cannot change while apps are installed."
+  fi
   (
     umask 077
     printf 'HUB_APP_KEY=%s\nHUB_HTTP_PORT=%s\n' "${key:-$(random_key)}" "$port" >"$dir/.env.new"
@@ -55,19 +65,19 @@ main() {
   check_docker
   dir=${CORELOOM_HOME:-$HOME/.coreloom}/hub
   bin=$HOME/.local/bin
-  mkdir -p "$dir/routes" "$bin"
+  mkdir -p "$dir" "$bin"
 
   echo "Installing Coreloom Hub $VERSION in $dir"
   download compose.yaml "$dir/compose.yaml"
-  download route.yaml "$dir/routes/hub.yaml"
-  # Traefik runs without the right to read what others cannot, whatever the umask here.
-  chmod 755 "$dir/routes"
-  chmod 644 "$dir/routes/hub.yaml"
   download coreloom "$bin/coreloom"
   chmod +x "$bin/coreloom"
   write_settings
   docker compose --project-directory "$dir" up --detach --wait --remove-orphans ||
     fail "the Hub did not start. If port $port is taken, choose another one: HUB_HTTP_PORT=8080"
+
+  # A new Traefik has left the networks of the apps: the engine puts it back when it starts.
+  docker compose --project-directory "$dir" restart engine
+  docker compose --project-directory "$dir" up --detach --wait
 
   url=http://hub.coreloom.localhost
   [ "$port" = 80 ] || url=$url:$port
