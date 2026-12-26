@@ -1,0 +1,52 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26.3.0
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+      - run: shellcheck install/install.sh install/coreloom scripts/*.sh
+      - run: pnpm check-types
+      - run: pnpm test
+      - run: pnpm build
+
+  # Installs the Hub with its own script, on a machine that has never seen it.
+  install:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26.3.0
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Install, update, stop, uninstall
+        run: pnpm test:install
+      - name: Install again and open it in a browser
+        run: |
+          KEEP=1 pnpm test:install
+          pnpm --filter @coreloom-hub/web exec playwright install --with-deps chromium
+          HUB_URL=http://hub.coreloom.localhost:8480 pnpm test:e2e

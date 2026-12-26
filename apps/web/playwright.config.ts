@@ -1,0 +1,17 @@
+// The web app in a real browser, against an installed Hub: see scripts/test-install.sh.
+import { defineConfig, devices } from '@playwright/test'
+
+export default defineConfig({
+  testDir: 'e2e',
+  forbidOnly: Boolean(process.env.CI),
+  reporter: process.env.CI ? 'github' : 'list',
+  use: {
+    baseURL: process.env.HUB_URL ?? 'http://hub.coreloom.localhost',
+    locale: 'en-US',
+    launchOptions: process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {},
+  },
+  projects: [
+    { name: 'desktop', use: { ...devices['Desktop Chrome'], colorScheme: 'dark' } },
+    { name: 'phone', use: { ...devices['Pixel 7'], colorScheme: 'light' } },
+  ],
+})

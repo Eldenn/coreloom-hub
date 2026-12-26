@@ -1,0 +1,47 @@
+#!/bin/sh
+# The `coreloom` command: drives the Hub from a terminal, even when its page does not open.
+set -eu
+
+dir=${CORELOOM_HOME:-$HOME/.coreloom}/hub
+
+usage() {
+  cat <<'USAGE'
+Usage: coreloom hub <command>
+
+  status     show whether the Hub runs
+  start      start the Hub
+  stop       stop the Hub; the installed apps keep working
+  logs       follow the logs of the Hub
+  uninstall  remove the Hub; its settings stay in ~/.coreloom
+USAGE
+}
+
+compose() {
+  docker compose --project-directory "$dir" "$@"
+}
+
+if [ "$#" -ne 2 ] || [ "$1" != hub ]; then
+  usage >&2
+  exit 2
+fi
+if [ ! -f "$dir/compose.yaml" ]; then
+  echo "The Hub is not installed in $dir." >&2
+  exit 1
+fi
+
+case $2 in
+  status) compose ps --all ;;
+  start) compose up --detach --wait ;;
+  # Not Traefik: it also carries the addresses of the installed apps.
+  stop) compose stop hub ;;
+  logs) compose logs --follow --tail 100 ;;
+  uninstall)
+    compose down
+    rm "$dir/compose.yaml"
+    echo "The Hub is removed. Its settings are still in $dir."
+    ;;
+  *)
+    usage >&2
+    exit 2
+    ;;
+esac

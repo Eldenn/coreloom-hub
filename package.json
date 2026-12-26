@@ -1,0 +1,21 @@
+{
+  "name": "coreloom-hub-workspace",
+  "private": true,
+  "packageManager": "pnpm@11.5.2",
+  "engines": {
+    "node": ">=26.3.0"
+  },
+  "scripts": {
+    "dev": "turbo dev",
+    "build": "turbo build",
+    "check-types": "turbo check-types",
+    "lint": "biome check .",
+    "test": "turbo test",
+    "test:e2e": "pnpm --filter @coreloom-hub/web test:e2e",
+    "test:install": "sh scripts/test-install.sh"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.4.16",
+    "turbo": "2.9.18"
+  }
+}
