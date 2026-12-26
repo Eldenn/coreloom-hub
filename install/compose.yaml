@@ -1,0 +1,56 @@
+# What install.sh starts. scripts/render-release.sh fills in the image when the Hub is released.
+name: coreloom-hub
+
+services:
+  # Sends each address to the right app. It has no access to Docker: its routes are files.
+  traefik:
+    image: traefik:v3.8.3
+    restart: unless-stopped
+    command:
+      - --global.checknewversion=false
+      - --global.sendanonymoususage=false
+      - --entrypoints.web.address=:8080
+      - --entrypoints.ping.address=:8082
+      - --ping.entrypoint=ping
+      - --providers.file.directory=/etc/traefik/routes
+    # Only this machine can open the Hub.
+    ports:
+      - "127.0.0.1:${HUB_HTTP_PORT:?}:8080"
+    configs:
+      - source: hub-route
+        target: /etc/traefik/routes/hub.yaml
+    depends_on:
+      hub:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "traefik", "healthcheck", "--ping", "--ping.entrypoint=ping", "--entrypoints.ping.address=:8082"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+
+  hub:
+    image: __HUB_IMAGE__
+    restart: unless-stopped
+    environment:
+      APP_KEY: ${HUB_APP_KEY:?}
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+
+configs:
+  hub-route:
+    content: |
+      http:
+        routers:
+          hub:
+            rule: Host(`hub.coreloom.localhost`)
+            service: hub
+        services:
+          hub:
+            loadBalancer:
+              servers:
+                - url: http://hub:3333
