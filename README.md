@@ -8,7 +8,7 @@ and the Hub adds the ones it depends on.
 
 ## Install
 
-There is no release yet. Once there is one, on Linux or in WSL2, with Docker 28.0.0 and Compose
+On Linux or in WSL2, with Docker 28.0.0 and Compose
 2.33.1, or later:
 
 ```bash
@@ -21,9 +21,10 @@ minutes, and opens the Hub for 12 hours. Only this machine can reach it.
 Once [Coreloom Auth](https://github.com/Eldenn/coreloom-auth) is installed, alone or with the first
 app that needs it, the Hub creates your account. It opens the Hub and your apps, and it is the only
 one that can manage the Hub. The code stays as a way in when you forget the password, or when Coreloom
-Auth does not run. If port 80 is taken, put
-`HUB_HTTP_PORT=8080` before `sh`, and add `:8080` to the address. The port cannot change once apps are
-installed: they know their addresses with it.
+Auth does not run.
+
+If port 80 is taken, put `HUB_HTTP_PORT=8080` before `sh`, and add `:8080` to the address. The port
+cannot change once apps are installed: they know their addresses with it.
 
 Run the same line again to update. The Hub keeps its files in `~/.coreloom/hub`: its `.env` holds the
 key that encrypts what the Hub stores, so keep it.
@@ -58,8 +59,9 @@ install, use `KEEP=1 pnpm test:install`.
 
 ## Release
 
-Push a tag such as `v0.1.0`. The workflow publishes both images on GitHub's registry and a release
-whose installer is tied to those exact images.
+Open the "Release" workflow in the Actions of GitHub, choose "Run workflow" on `main`, and give the
+version. It runs the whole CI, publishes both images on GitHub's registry, and a release whose
+installer is tied to those exact images. Both images must be public.
 
 ## License
 
