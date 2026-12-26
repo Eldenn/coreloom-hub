@@ -9,6 +9,8 @@ build/
 .env
 .env.*
 !.env.example
+# Holds no real secret.
+!.env.test
 
 coverage/
 playwright-report/

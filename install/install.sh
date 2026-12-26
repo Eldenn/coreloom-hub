@@ -19,10 +19,10 @@ check_docker() {
     fail "Docker is missing. Install it first: https://docs.docker.com/get-started/get-docker/"
   docker info >/dev/null 2>&1 ||
     fail "Docker does not answer. Start it, and check that your user may use it: docker info"
-  # The first version that takes the content of a file from compose.yaml.
+  # The first version whose `up` can wait for the containers.
   compose_version=$(docker compose version --short 2>/dev/null) || fail "Docker Compose is missing."
-  oldest=$(printf '%s\n2.23.1\n' "${compose_version#v}" | sort -V | head -n 1)
-  [ "$oldest" = 2.23.1 ] || fail "Docker Compose $compose_version is too old: 2.23.1 is needed."
+  oldest=$(printf '%s\n2.1.1\n' "${compose_version#v}" | sort -V | head -n 1)
+  [ "$oldest" = 2.1.1 ] || fail "Docker Compose $compose_version is too old: 2.1.1 is needed."
 }
 
 random_key() {
@@ -55,10 +55,14 @@ main() {
   check_docker
   dir=${CORELOOM_HOME:-$HOME/.coreloom}/hub
   bin=$HOME/.local/bin
-  mkdir -p "$dir" "$bin"
+  mkdir -p "$dir/routes" "$bin"
 
   echo "Installing Coreloom Hub $VERSION in $dir"
   download compose.yaml "$dir/compose.yaml"
+  download route.yaml "$dir/routes/hub.yaml"
+  # Traefik runs without the right to read what others cannot, whatever the umask here.
+  chmod 755 "$dir/routes"
+  chmod 644 "$dir/routes/hub.yaml"
   download coreloom "$bin/coreloom"
   chmod +x "$bin/coreloom"
   write_settings

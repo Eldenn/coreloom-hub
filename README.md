@@ -8,7 +8,7 @@ installation of apps come next.
 
 ## Install
 
-There is no release yet. Once there is one, on Linux or in WSL2, with Docker Compose 2.23.1 or later:
+There is no release yet. Once there is one, on Linux or in WSL2, with Docker and its Compose plugin:
 
 ```bash
 curl -fsSL https://github.com/Eldenn/coreloom-hub/releases/latest/download/install.sh | sh

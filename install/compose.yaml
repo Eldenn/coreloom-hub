@@ -16,9 +16,8 @@ services:
     # Only this machine can open the Hub.
     ports:
       - "127.0.0.1:${HUB_HTTP_PORT:?}:8080"
-    configs:
-      - source: hub-route
-        target: /etc/traefik/routes/hub.yaml
+    volumes:
+      - ./routes:/etc/traefik/routes:ro
     depends_on:
       hub:
         condition: service_healthy
@@ -40,17 +39,3 @@ services:
     tmpfs: [/tmp]
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
-
-configs:
-  hub-route:
-    content: |
-      http:
-        routers:
-          hub:
-            rule: Host(`hub.coreloom.localhost`)
-            service: hub
-        services:
-          hub:
-            loadBalancer:
-              servers:
-                - url: http://hub:3333
