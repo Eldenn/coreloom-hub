@@ -14,8 +14,8 @@ updates them. It is one image: an AdonisJS API that also serves a React web app,
 | `install/` | The installer, what it starts, and the `coreloom` command | here |
 | `apps/api` | AdonisJS 7: catalog, plans, settings | started |
 | `apps/web` | Vite, React, TanStack and Coreloom UI | started |
-| `packages/manifest` | What an app says about itself, and how dependencies are worked out | next |
-| `apps/engine` | The only part that will talk to Docker | planned |
+| `packages/manifest` | What an app says about itself, and how dependencies are worked out | here |
+| `apps/engine` | The only part that will talk to Docker | next |
 | `catalog/` | The published versions of each app | planned |
 
 ## Rules
@@ -35,6 +35,9 @@ updates them. It is one image: an AdonisJS API that also serves a React web app,
 
 - Docker gives full power over the machine. Only `apps/engine` may reach it: never mount its socket
   in the Hub or in Traefik.
+- `packages/manifest/src/compose.ts` lists what an app may ask Docker, and refuses the rest. Add an
+  option there only when an app needs it and it cannot reach the machine or another app.
+- Give Docker what `parseCompose` returns, never the text it was read from.
 - Nothing that acts on the machine may be reachable before the Hub knows who is asking.
 - On a PC, publish ports on `127.0.0.1` only.
 - An update never replaces the key in `~/.coreloom/hub/.env`: what it encrypts would be lost.
