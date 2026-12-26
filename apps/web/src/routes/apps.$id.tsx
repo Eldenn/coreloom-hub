@@ -13,6 +13,7 @@ import { Spinner } from '@/components/ui/spinner'
 import {
   accountQuery,
   appsQuery,
+  canOpen,
   type InstalledApp,
   startApp,
   stopApp,
@@ -79,9 +80,11 @@ function Details({ app }: { app: InstalledApp }) {
                 disabled={isPending}
                 onStop={() => mutate(() => stopApp(app.id))}
               />
-              <Button asChild>
-                <a href={url}>{messages.apps.open}</a>
-              </Button>
+              {canOpen(app) && (
+                <Button asChild>
+                  <a href={url}>{messages.apps.open}</a>
+                </Button>
+              )}
             </>
           ) : (
             <Button
