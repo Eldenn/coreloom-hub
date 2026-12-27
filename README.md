@@ -4,7 +4,7 @@ Installs, connects and updates the Coreloom apps on a machine that runs Docker. 
 and the Hub adds the ones it depends on.
 
 **Status: in progress.** The Hub installs, starts, stops and uninstalls the apps of its
-[catalog](catalog/README.md): Coreloom Auth and Coreloom UML. Updating them comes next.
+[catalog](catalog/README.md): Coreloom Auth, Coreloom UML and Coreloom Crew. Updating them comes next.
 
 ## Install
 
