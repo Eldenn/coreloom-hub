@@ -122,6 +122,10 @@ if [ -n "${KEEP:-}" ]; then
   node scripts/test-apps.mjs catalog "$work/catalog" 1.1.0
   printf 'FROM coreloom-hub-test:0.0.2-test\nCOPY . /app/catalog\n' |
     docker build --quiet --file - --tag coreloom-hub-test:next "$work/catalog"
+  # And before the last version of Crew was out: see apps/web/e2e/crew.spec.ts.
+  newest=$(find catalog/coreloom-crew -mindepth 1 -maxdepth 1 -exec basename {} \; | sort -V | tail -n 1)
+  printf 'FROM coreloom-hub-test:0.0.2-test\nUSER root\nRUN rm -r /app/catalog/coreloom-crew/%s\nUSER node\n' "$newest" |
+    docker build --quiet --tag coreloom-hub-test:before -
   step "The Hub stays at $hub"
   exit
 fi
