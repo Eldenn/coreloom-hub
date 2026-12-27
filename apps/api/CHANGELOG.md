@@ -1,5 +1,12 @@
 # @coreloom-hub/api
 
+## 0.3.0
+
+### Minor Changes
+
+- ab062d3: Update the installed apps: the Hub says when a newer version is out, copies the data of the app, and puts everything back if the new version does not start.
+- 11d3cde: Install Coreloom Crew from the catalog: projects and tasks, that follow the issues of GitHub and GitLab.
+
 ## 0.2.0
 
 ### Minor Changes
