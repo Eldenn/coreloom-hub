@@ -1,0 +1,38 @@
+# What Coreloom Hub starts. scripts/render-release.sh fills in the images, each with its fingerprint.
+services:
+  postgres:
+    image: postgres:17.12-alpine3.25@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325
+    environment:
+      POSTGRES_USER: crew
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+      POSTGRES_DB: crew
+    volumes: ["postgres:/var/lib/postgresql/data"]
+    healthcheck:
+      # Over TCP: during the first start, the image runs a temporary server on the socket alone.
+      test: [CMD, pg_isready, -h, 127.0.0.1, -U, crew, -d, crew]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  web:
+    image: ghcr.io/eldenn/coreloom-crew:0.2.0@sha256:77e1205242c94b09930c5a7fb2a6b5664680c64a2fbdd52eb59f4f812f2196ca
+    init: true
+    depends_on: { postgres: { condition: service_healthy } }
+    environment:
+      APP_KEY: ${APP_KEY}
+      APP_URL: ${APP_URL}
+      OIDC_ISSUER: ${OIDC_ISSUER}
+      OIDC_CLIENT_ID: ${OIDC_CLIENT_ID}
+      OIDC_CLIENT_SECRET: ${OIDC_CLIENT_SECRET}
+      DB_URL: postgres://crew:${DB_PASSWORD}@postgres:5432/crew
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    healthcheck:
+      test: [CMD, wget, -q, -O, /dev/null, "http://127.0.0.1:3333/api/health"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 60s
+
+volumes:
+  postgres:

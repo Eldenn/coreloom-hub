@@ -2,38 +2,10 @@
 // whose catalog has a newer version of the test app.
 import { execFileSync } from 'node:child_process'
 import { expect, type Page, test } from '@playwright/test'
-import { expectAccessible, unlock } from './hub'
+import { expectAccessible, restartHub, unlock } from './hub'
 
-const HUB = 'coreloom-hub-hub-1'
-const NEXT = 'services: { hub: { image: "coreloom-hub-test:next" } }'
-const docker = (args: string[], input?: string) =>
-  execFileSync('docker', args, { input, encoding: 'utf8' }).trim()
-
-/** Runs the Hub again, as its own update does. `extra` changes what its installer wrote. */
-function restartHub(extra?: string): void {
-  const file = docker([
-    ...[
-      'inspect',
-      '--format',
-      '{{index .Config.Labels "com.docker.compose.project.config_files"}}',
-    ],
-    HUB,
-  ]).split(',')[0]
-  docker(
-    [
-      ...[
-        'compose',
-        '--project-directory',
-        (file ?? '').replace(/\/[^/]*$/, ''),
-        '--file',
-        file ?? '',
-      ],
-      ...(extra === undefined ? [] : ['--file', '-']),
-      ...['up', '--detach', '--wait', '--no-deps', 'hub'],
-    ],
-    extra,
-  )
-}
+const NEXT = 'coreloom-hub-test:next'
+const docker = (args: string[]) => execFileSync('docker', args, { encoding: 'utf8' }).trim()
 
 async function uninstall(page: Page): Promise<void> {
   await page.goto('/apps/coreloom-notes')
