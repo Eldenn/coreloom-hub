@@ -20,7 +20,7 @@ test('installs an app with the one it needs, then removes both', async ({ page }
   await page.getByRole('button', { name: 'Install' }).click()
 
   await expect(page.getByRole('heading', { name: 'Installing notes' })).toBeVisible()
-  await expect(page.getByRole('link', { name: 'Installing…' })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'In progress…' })).toBeVisible()
   await expectAccessible(page)
   // The page can be left, or lost: the installation goes on.
   await page.reload()
@@ -106,15 +106,16 @@ test('explains a failure', async ({ page }) => {
       json: {
         installation: {
           app: { id: 'coreloom-notes', name: 'notes', url: 'http://notes.coreloom.localhost' },
+          action: 'install',
           status: 'failed',
           error: 'docker compose up failed (1):\ncontainer coreloom-notes-web-1 exited (1)',
           apps: [
             {
-              ...{ id: 'coreloom-auth', name: 'auth', version: '1.0.0' },
+              ...{ id: 'coreloom-auth', name: 'auth', version: '1.0.0', from: null },
               ...{ status: 'removed', stage: 'check' },
             },
             {
-              ...{ id: 'coreloom-notes', name: 'notes', version: '1.0.0' },
+              ...{ id: 'coreloom-notes', name: 'notes', version: '1.0.0', from: null },
               ...{ status: 'failed', stage: 'start' },
             },
           ],

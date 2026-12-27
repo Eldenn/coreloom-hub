@@ -46,6 +46,10 @@ updates them. It is one image: an AdonisJS API that also serves a React web app,
 - Every address of the API but `/health` and `/session` needs a session. An installed app is on the
   same site as the Hub: keep `SameOriginMiddleware` on everything that changes something.
 - The secrets of an app live as long as its data. Losing them locks the app out of it.
+- An update copies the data of an app before it touches it, and `apps/engine/src/updates.ts` keeps on
+  the disk what is not finished: nothing may erase a copy while its app is in that list.
+- Settings are never dropped from `AppRecords`, even when a new version does not use them: the version
+  before may be put back.
 - On a PC, publish ports on `127.0.0.1` only.
 - An update never replaces the key in `~/.coreloom/hub/.env`: what it encrypts would be lost.
 - Never commit a secret or a `.env` file, and never write a secret in a log.

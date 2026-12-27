@@ -1,0 +1,16 @@
+schema: 1
+id: coreloom-notes
+name: Coreloom Notes
+description: { en: Notes., fr: Des notes. }
+version: 1.1.0
+requires: { coreloom-auth: ^1.1.0 }
+resources: { memory: 64MB, disk: 1GB }
+web: { service: web, port: 80 }
+health: /health
+settings:
+  - { key: DB_PASSWORD, type: generated }
+  - { key: TEAM, type: text, label: { en: Team, fr: Équipe } }
+  - { key: NEW_SECRET, type: generated }
+  - { key: COLOR, type: text, label: { en: Color, fr: Couleur } }
+features:
+  - { id: search, name: { en: Search, fr: Recherche }, memory: 1GB }

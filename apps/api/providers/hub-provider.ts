@@ -73,7 +73,11 @@ export default class HubProvider {
 
   async start() {
     // A wrong catalog must stop the Hub now, not at the first click.
-    if (this.app.getEnvironment() === 'web') await this.app.container.make(InstalledApps)
+    if (this.app.getEnvironment() !== 'web') return
+    const apps = await this.app.container.make(InstalledApps)
+    // The machine may have stopped in the middle of an update. The Hub answers without waiting.
+    const logger = await this.app.container.make('logger')
+    void apps.recover().catch((err) => logger.error({ err }, 'An update could not be undone'))
   }
 }
 

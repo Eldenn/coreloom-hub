@@ -2,6 +2,7 @@ import { useMutation, useQueryClient, useSuspenseQuery } from '@tanstack/react-q
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router'
 import { PackageOpen } from 'lucide-react'
 import { AppStatus } from '@/components/apps/app-status'
+import { Interrupted } from '@/components/apps/interrupted'
 import { StopButton } from '@/components/apps/stop-button'
 import { UninstallButton } from '@/components/apps/uninstall-button'
 import { ErrorAlert } from '@/components/error-alert'
@@ -41,7 +42,7 @@ function AppPage() {
 function Details({ app }: { app: InstalledApp }) {
   const { locale, messages } = useAppI18n()
   const { app: t, list } = messages
-  const { version, running, url, requiredBy } = app.installed
+  const { version, running, update, unfinished, url, requiredBy } = app.installed
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const { mutate, isPending, error } = useMutation({
@@ -73,6 +74,13 @@ function Details({ app }: { app: InstalledApp }) {
       actions={
         <>
           {isPending && <Spinner className="self-center" />}
+          {update && !unfinished && (
+            <Button asChild variant="outline">
+              <Link to="/install/$id" params={{ id: app.id }} disabled={isPending}>
+                {messages.apps.update(update)}
+              </Link>
+            </Button>
+          )}
           {running ? (
             <>
               <StopButton
@@ -89,7 +97,7 @@ function Details({ app }: { app: InstalledApp }) {
           ) : (
             <Button
               type="button"
-              disabled={isPending}
+              disabled={isPending || unfinished}
               onClick={() => mutate(() => startApp(app.id))}
             >
               {t.start}
@@ -99,6 +107,7 @@ function Details({ app }: { app: InstalledApp }) {
       }
     >
       <ErrorAlert error={error} />
+      <Interrupted apps={[app]} />
       <Card>
         <div>
           <AppStatus running={running} />

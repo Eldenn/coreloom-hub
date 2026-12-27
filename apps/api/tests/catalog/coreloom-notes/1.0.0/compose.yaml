@@ -1,0 +1,6 @@
+services:
+  web:
+    image: web@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+    environment: { DB_PASSWORD: "${DB_PASSWORD}", TEAM: "${TEAM}", RETIRED: "${RETIRED}" }
+  search: { image: "search@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", profiles: [search] }
+  gone: { image: "gone@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", profiles: [gone] }

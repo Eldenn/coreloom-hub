@@ -15,6 +15,7 @@ test.group('Access', () => {
       ['post', '/api/apps/coreloom-crew/installation'],
       ['post', '/api/apps/coreloom-crew/start'],
       ['post', '/api/apps/coreloom-crew/stop'],
+      ['post', '/api/recovery'],
       ['delete', '/api/apps/coreloom-crew'],
     ] as const)
     .run(async ({ client }, [method, url]) => {

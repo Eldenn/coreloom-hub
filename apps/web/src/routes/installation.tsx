@@ -22,6 +22,7 @@ const TONES: Record<AppProgress['status'], StatusTone> = {
   done: 'success',
   failed: 'danger',
   removed: 'neutral',
+  restored: 'neutral',
 }
 
 function InstallationPage() {
@@ -37,14 +38,18 @@ function InstallationPage() {
     )
   }
 
-  const { app, status, error, log } = data
+  const { app, action, status, error, log } = data
+  // The rare case where the way back failed too: the Hub offers to try again.
+  const stuck = data.apps.some((it) => it.from !== null && it.status === 'failed')
   const labelOf = (progress: AppProgress) =>
     progress.status === 'running' && progress.stage
       ? t.stages[progress.stage]
-      : t.status[progress.status]
+      : progress.from !== null && progress.status === 'done'
+        ? t.updated
+        : t.status[progress.status]
   return (
     <Page
-      title={t[status](app.name)}
+      title={t[action][status](app.name)}
       description={status === 'running' ? t.leave : undefined}
       actions={
         status === 'done'
@@ -55,9 +60,13 @@ function InstallationPage() {
             )
           : status === 'failed' && (
               <Button asChild variant="outline">
-                <Link to="/install/$id" params={{ id: app.id }}>
-                  {t.retry}
-                </Link>
+                {stuck ? (
+                  <Link to="/">{t.toApps}</Link>
+                ) : (
+                  <Link to="/install/$id" params={{ id: app.id }}>
+                    {t.retry}
+                  </Link>
+                )}
               </Button>
             )
       }
@@ -69,7 +78,7 @@ function InstallationPage() {
           <AlertTitle>{t.details}</AlertTitle>
           <AlertDescription>
             <p className="font-mono text-[12px] wrap-anywhere whitespace-pre-wrap">{error}</p>
-            <p>{t.undone}</p>
+            <p>{stuck ? t.stuck : t.undone}</p>
           </AlertDescription>
         </Alert>
       )}

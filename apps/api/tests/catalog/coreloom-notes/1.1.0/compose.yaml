@@ -1,0 +1,5 @@
+services:
+  web:
+    image: web@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+    environment: { DB_PASSWORD: "${DB_PASSWORD}", TEAM: "${TEAM}", NEW_SECRET: "${NEW_SECRET}", COLOR: "${COLOR}" }
+  search: { image: "search@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", profiles: [search] }

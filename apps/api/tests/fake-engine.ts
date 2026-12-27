@@ -4,7 +4,7 @@ import path from 'node:path'
 import { json } from 'node:stream/consumers'
 import env from '#start/env'
 
-type App = { id: string; version: string; running: boolean }
+type App = { id: string; version: string; running: boolean; previous: string | null }
 
 /** Answers like the engine, on the same kind of file, and does nothing. */
 export class FakeEngine {
@@ -17,6 +17,8 @@ export class FakeEngine {
   client = { clientId: 'client', clientSecret: 'client-secret' }
   /** The id of an app whose installation fails. */
   failing: string | undefined
+  /** The id of an app that cannot be put back. */
+  stuck: string | undefined
   /** Holds installations until it is resolved. */
   gate: Promise<void> = Promise.resolve()
 
@@ -31,16 +33,26 @@ export class FakeEngine {
     if (method === 'GET') return response.end(JSON.stringify(this.apps))
     this.calls.push({ call: `${method} ${url}`, body })
     if (method === 'DELETE') this.apps = this.apps.filter(({ id }) => url !== `/apps/${id}`)
-    if (url !== '/apps') return response.end('{"status":"ok"}')
+    if (url === '/updates/finish') for (const app of this.apps) app.previous = null
+    if (!['/apps', '/updates', '/updates/restore'].includes(url)) {
+      return response.end('{"status":"ok"}')
+    }
 
     const id = /^id: (.*)$/m.exec(body.manifest)?.[1] ?? ''
+    const version = /^version: (.*)$/m.exec(body.manifest)?.[1] ?? ''
+    const present = this.apps.find((app) => app.id === id)
+    // Like the real one: what failed half-way stays to be undone.
+    if (present && url === '/updates') present.previous = present.version
     const send = (event: object) => response.write(`${JSON.stringify(event)}\n`)
     send({ type: 'step', step: 'download' })
     send({ type: 'log', line: `pulling ${id}` })
     await this.gate
-    if (id === this.failing) send({ type: 'error', message: 'no space left' })
+    const fails = url === '/updates/restore' ? id === this.stuck : id === this.failing
+    if (fails) send({ type: 'error', message: 'no space left' })
     else {
-      this.apps.push({ id, version: '1.0.0', running: true })
+      if (present) present.version = version
+      else this.apps.push({ id, version, running: true, previous: null })
+      if (present && url === '/updates/restore') present.previous = null
       send({ type: 'done' })
     }
     return response.end()

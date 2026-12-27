@@ -8,7 +8,7 @@ import { startFakeLogto } from '#tests/fake-logto'
 import { ORIGIN, signIn as signInWithCode } from '#tests/session'
 
 const ADA = { email: 'ada@coreloom.test', password: 'correct-Horse-battery-9', name: '' }
-const AUTH = { id: 'coreloom-auth', version: '1.0.0', running: true }
+const AUTH = { id: 'coreloom-auth', version: '1.0.0', running: true, previous: null }
 
 let engine: FakeEngine
 let logto: Awaited<ReturnType<typeof startFakeLogto>>

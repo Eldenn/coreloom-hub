@@ -3,8 +3,8 @@
 Installs, connects and updates the Coreloom apps on a machine that runs Docker. You choose an app,
 and the Hub adds the ones it depends on.
 
-**Status: in progress.** The Hub installs, starts, stops and uninstalls the apps of its
-[catalog](catalog/README.md): Coreloom Auth, Coreloom UML and Coreloom Crew. Updating them comes next.
+**Status: in progress.** The Hub installs, updates, starts, stops and uninstalls the apps of its
+[catalog](catalog/README.md): Coreloom Auth, Coreloom UML and Coreloom Crew.
 
 ## Install
 
@@ -28,6 +28,12 @@ cannot change once apps are installed: they know their addresses with it.
 
 Run the same line again to update. The Hub keeps its files in `~/.coreloom/hub`: its `.env` holds the
 key that encrypts what the Hub stores, so keep it.
+
+Each version of the Hub brings the newest apps it knows: update the Hub first, then the apps, one by
+one, from its page. An app stops while the Hub copies its data, which takes as much room again on the
+disk, and starts in its new version. If that fails, or if the machine stops in the middle, the Hub puts
+the previous version back, with its data. Once the update has worked, the copy is erased: it is not a
+backup.
 
 | Command | What it does |
 | --- | --- |

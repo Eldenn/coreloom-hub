@@ -5,7 +5,14 @@ import vine from '@vinejs/vine'
 import { Refusal } from '#app/shared/exceptions/refusal'
 
 const appsOutput = vine.create(
-  vine.array(vine.object({ id: vine.string(), version: vine.string(), running: vine.boolean() })),
+  vine.array(
+    vine.object({
+      id: vine.string(),
+      version: vine.string(),
+      running: vine.boolean(),
+      previous: vine.string().nullable(),
+    }),
+  ),
 )
 const credentialsOutput = vine.create({ clientId: vine.string(), clientSecret: vine.string() })
 const personOutput = vine.create({
@@ -13,16 +20,23 @@ const personOutput = vine.create({
   id: vine.string().optional(),
   rules: vine.array(vine.string()).optional(),
 })
+const STAGES = ['download', 'backup', 'create', 'start', 'check', 'restore'] as const
 const refusalOutput = vine.create({ message: vine.string() })
 const eventOutput = vine.create({
   type: vine.enum(['step', 'log', 'done', 'error'] as const),
-  step: vine.enum(['download', 'create', 'start', 'check'] as const).optional(),
+  step: vine.enum(STAGES).optional(),
   line: vine.string().optional(),
   message: vine.string().optional(),
 })
 
-export type EngineApp = { id: string; version: string; running: boolean }
-export type EngineStage = 'download' | 'create' | 'start' | 'check'
+export type EngineApp = {
+  id: string
+  version: string
+  running: boolean
+  /** The version to put back, when an update is not finished. */
+  previous: string | null
+}
+export type EngineStage = (typeof STAGES)[number]
 export type EngineInstallation = {
   manifest: string
   compose: string
@@ -75,8 +89,30 @@ export class EngineClient {
   }
 
   /** Ends when the app answers at its address. Throws when it could not be installed. */
-  async install(installation: EngineInstallation, { onStage, onLine }: Watcher): Promise<void> {
-    const response = await this.#ask('POST', '/apps', installation)
+  install(installation: EngineInstallation, watcher: Watcher): Promise<void> {
+    return this.#follow('/apps', installation, watcher)
+  }
+
+  /** Not finished until `finish`: `restore` can still put the previous version and its data back. */
+  update(installation: EngineInstallation, watcher: Watcher): Promise<void> {
+    return this.#follow('/updates', installation, watcher)
+  }
+
+  restore(installation: EngineInstallation, watcher: Watcher): Promise<void> {
+    return this.#follow('/updates/restore', installation, watcher)
+  }
+
+  /** Keeps every update at once. */
+  async finish(): Promise<void> {
+    await this.#run('POST', '/updates/finish')
+  }
+
+  async #follow(
+    path: string,
+    installation: EngineInstallation,
+    { onStage, onLine }: Watcher,
+  ): Promise<void> {
+    const response = await this.#ask('POST', path, installation)
     for await (const line of createInterface({ input: response })) {
       const event = await eventOutput.validate(JSON.parse(line))
       if (event.type === 'done') return
