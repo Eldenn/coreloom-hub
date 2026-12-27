@@ -1,5 +1,11 @@
 # @coreloom-hub/api
 
+## 0.4.0
+
+### Minor Changes
+
+- 500abbe: Install Coreloom Crew 0.2.0, or update to it: search, filters, labels and dependencies between tasks.
+
 ## 0.3.0
 
 ### Minor Changes
