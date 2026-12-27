@@ -1,5 +1,11 @@
 # @coreloom-hub/api
 
+## 0.2.0
+
+### Minor Changes
+
+- 70f27ee: Install Coreloom UML from the catalog, with Coreloom Auth to sign in.
+
 ## 0.1.0
 
 ### Minor Changes
