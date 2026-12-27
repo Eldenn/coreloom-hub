@@ -28,4 +28,9 @@ export default class InstallationController {
     await this.apps.install(params.id, choices)
     return response.accepted(this.show())
   }
+
+  async recover({ response }: HttpContext) {
+    await this.apps.recover()
+    return response.noContent()
+  }
 }

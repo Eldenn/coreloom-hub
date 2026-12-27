@@ -60,6 +60,18 @@ async function handle(engine: Engine, request: IncomingMessage, response: Server
     const body = await readBody(request, installation)
     return stream(response, (send) => engine.install(body, send))
   }
+  if (operation === 'POST /updates') {
+    const body = await readBody(request, installation)
+    return stream(response, (send) => engine.update(body, send))
+  }
+  if (operation === 'POST /updates/restore') {
+    const body = await readBody(request, installation)
+    return stream(response, (send) => engine.restore(body, send))
+  }
+  if (operation === 'POST /updates/finish') {
+    await engine.finish()
+    return answer(response, 200, { status: 'ok' })
+  }
   const command = ACCOUNTS_COMMANDS.find((name) => operation === `POST /accounts/${name}`)
   if (command) {
     return answer(response, 200, await engine.accounts(command, await readBody(request, anyObject)))

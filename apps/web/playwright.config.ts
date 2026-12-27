@@ -10,6 +10,8 @@ export default defineConfig({
   reporter: process.env.CI ? 'github' : 'list',
   use: {
     baseURL: process.env.HUB_URL ?? 'http://hub.coreloom.localhost',
+    // Without it, a click on something that is not there waits for the whole test.
+    actionTimeout: 30_000,
     locale: 'en-US',
     launchOptions: process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {},
   },

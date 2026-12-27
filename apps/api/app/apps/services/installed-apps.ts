@@ -1,6 +1,8 @@
+import { setTimeout as sleep } from 'node:timers/promises'
 import {
   AUTH_APP_ID,
   dependentsOf,
+  inOrder,
   type Manifest,
   type Plan,
   planInstall,
@@ -9,10 +11,18 @@ import {
 import type { AppRecord, AppRecords, Settings } from '#app/apps/services/app-records'
 import type { Catalog } from '#app/apps/services/catalog'
 import { resolveSettings, urlOf } from '#app/apps/services/settings'
-import type { EngineClient, EngineStage } from '#app/shared/engine/engine-client'
+import type {
+  EngineApp,
+  EngineClient,
+  EngineStage,
+  Watcher,
+} from '#app/shared/engine/engine-client'
 import { Refusal } from '#app/shared/exceptions/refusal'
 
 const LOG_LINES = 500
+/** Docker starts a lost engine again within seconds, and a machine takes a little longer. */
+const ENGINE_TRIES = 30
+const ENGINE_PAUSE = 2000
 
 type Named = { id: string; name: string }
 const named = ({ id, name }: Manifest): Named => ({ id, name })
@@ -22,11 +32,14 @@ export type Choices = Record<string, { settings?: Settings; features?: string[] 
 
 export type InstallationState = {
   app: Named & { url: string }
+  action: 'install' | 'update'
   status: 'running' | 'done' | 'failed'
   error: string | null
   apps: (Named & {
     version: string
-    status: 'waiting' | 'running' | 'done' | 'failed' | 'removed'
+    /** The version it replaces. */
+    from: string | null
+    status: 'waiting' | 'running' | 'done' | 'failed' | 'removed' | 'restored'
     stage: EngineStage | null
   })[]
   /** The last lines. `id` goes on growing, so that a page knows which ones it has. */
@@ -35,7 +48,9 @@ export type InstallationState = {
 
 type Step = {
   manifest: Manifest
-  /** What was known of it, when its data was kept. */
+  /** The version it replaces, when it is there already. */
+  from: Manifest | undefined
+  /** What was known of it, when it is there or its data was kept. */
   before: AppRecord | undefined
   features: string[]
   settings: Settings
@@ -50,6 +65,22 @@ type Dependencies = {
   onError: (error: unknown) => void
   /** Every account is gone, the one of the administrator included. */
   onAccountsErased: () => void
+}
+
+const SILENT: Watcher = { onStage: () => {}, onLine: () => {} }
+
+/** Shows what the engine says of an app on the page of the installation. */
+function watcherOf(state: InstallationState) {
+  return (app: InstallationState['apps'][number]): Watcher => ({
+    onStage: (stage) => {
+      app.stage = stage
+      app.status = 'running'
+    },
+    onLine: (line) => {
+      state.log.push({ id: (state.log.at(-1)?.id ?? 0) + 1, app: app.name, line })
+      if (state.log.length > LOG_LINES) state.log.shift()
+    },
+  })
 }
 
 /** The apps of this machine: what is there, and what can be done with them. */
@@ -77,11 +108,11 @@ export class InstalledApps {
     return this.#installation
   }
 
-  async #present(): Promise<{ manifest: Manifest; running: boolean }[]> {
+  async #present(): Promise<(Pick<EngineApp, 'running' | 'previous'> & { manifest: Manifest })[]> {
     const apps = await this.#engine.list()
-    return apps.map(({ id, version, running }) => ({
+    return apps.map(({ id, version, running, previous }) => ({
       manifest: this.#catalog.manifest(id, version),
-      running,
+      ...{ running, previous },
     }))
   }
 
@@ -93,6 +124,12 @@ export class InstalledApps {
     const app = this.#catalog.latest(id)
     if (!app) throw new Refusal('unknown-app', `${id} is not in the catalog`)
     return app
+  }
+
+  /** The newest version an installed app can have, with the others as they are or updated too. */
+  #updateOf(id: string, manifests: Manifest[]): string | null {
+    const plan = planInstall(this.#catalog.manifests, manifests, { id })
+    return (plan.ok && plan.steps.find(({ to }) => to.id === id)?.to.version) || null
   }
 
   /** Every app of the catalog, and how it is on this machine. */
@@ -109,6 +146,8 @@ export class InstalledApps {
           ? {
               version: state.manifest.version,
               running: state.running,
+              update: this.#updateOf(id, manifests),
+              unfinished: state.previous !== null,
               url: urlOf(id, this.#port),
               requiredBy: dependentsOf(manifests, id).map(named),
               unusedWithout: unusedWithout(manifests, requested, id).map(named),
@@ -136,20 +175,26 @@ export class InstalledApps {
       }
     }
     if (!plan.steps.some(({ to }) => to.id === id)) return { status: 'installed' as const }
-    const updates = plan.steps.filter(({ action }) => action === 'update')
-    if (updates.length > 0) {
-      return { status: 'needs-update' as const, apps: updates.map(({ to }) => named(to)) }
-    }
-    return {
-      status: 'ready' as const,
-      apps: plan.steps.map(({ to }) => ({
-        ...named(to),
-        ...{ version: to.version, resources: to.resources, features: to.features },
-        settings: to.settings.flatMap((setting) =>
-          setting.type === 'text' || setting.type === 'secret' ? [setting] : [],
-        ),
-      })),
-    }
+    const apps = await Promise.all(
+      plan.steps.map(async (step) => {
+        const { to } = step
+        const from = step.action === 'update' ? step.from : undefined
+        // What was already answered is not asked again.
+        const known = from ? await this.#records.find(to.id) : undefined
+        return {
+          ...named(to),
+          ...{ version: to.version, from: from?.version ?? null, resources: to.resources },
+          features: from ? [] : to.features,
+          settings: to.settings.flatMap((setting) =>
+            (setting.type === 'text' || setting.type === 'secret') &&
+            known?.settings[setting.key] === undefined
+              ? [setting]
+              : [],
+          ),
+        }
+      }),
+    )
+    return { status: 'ready' as const, apps }
   }
 
   /** Two things at once could undo each other. */
@@ -167,36 +212,54 @@ export class InstalledApps {
     this.#busy = true
   }
 
-  /** Answers once the installation has begun. `installation` tells the rest. */
+  /** Finishing an update finishes them all: one that failed must be undone before another begins. */
+  async #refuseUnfinished(): Promise<void> {
+    if ((await this.#engine.list()).some(({ previous }) => previous !== null)) {
+      throw new Refusal('unfinished', 'An update was interrupted')
+    }
+  }
+
+  /**
+   * Installs an app or updates it, with the ones it needs. Answers once it has begun: `installation`
+   * tells the rest.
+   */
   async install(id: string, choices: Choices): Promise<void> {
     this.#take()
     try {
+      await this.#refuseUnfinished()
       const plan = await this.#plan(id)
-      const ready =
-        plan.ok &&
-        plan.steps.some(({ to }) => to.id === id) &&
-        plan.steps.every(({ action }) => action === 'install')
-      if (!ready) throw new Refusal('not-ready', `${id} cannot be installed as things are`)
+      if (!plan.ok || !plan.steps.some(({ to }) => to.id === id))
+        throw new Refusal('not-ready', `${id} cannot be installed as things are`)
 
       const steps = await Promise.all(
-        plan.steps.map(async ({ to }) => {
+        plan.steps.map(async (step): Promise<Step> => {
+          const { to } = step
+          const from = step.action === 'update' ? step.from : undefined
           const before = await this.#records.find(to.id)
-          const { settings: given = {}, features = [] } = choices[to.id] ?? {}
+          const { settings: chosen = {}, features = [] } = choices[to.id] ?? {}
+          const given = from ? { ...before?.settings, ...chosen } : chosen
           return {
-            manifest: to,
-            before,
-            features,
+            ...{ manifest: to, from, before },
+            features: from ? (before?.features ?? []) : features,
             settings: resolveSettings(to, { given, saved: before?.settings, port: this.#port }),
           }
         }),
       )
       this.#installation = {
         app: { ...named(this.#offered(id)), url: urlOf(id, this.#port) },
+        action: steps.some(({ manifest, from }) => manifest.id === id && from)
+          ? 'update'
+          : 'install',
         status: 'running',
         error: null,
-        apps: steps.map(({ manifest }) => ({
+        apps: steps.map(({ manifest, from }) => ({
           ...named(manifest),
-          ...{ version: manifest.version, status: 'waiting', stage: null },
+          ...{
+            version: manifest.version,
+            from: from?.version ?? null,
+            status: 'waiting',
+            stage: null,
+          },
         })),
         log: [],
       }
@@ -210,45 +273,43 @@ export class InstalledApps {
   }
 
   async #run(id: string, state: InstallationState, steps: Step[]): Promise<void> {
-    let lines = 0
     const undo: (() => Promise<void>)[] = []
     let current: InstallationState['apps'][number] | undefined
+    const watch = watcherOf(state)
     try {
       for (const [index, step] of steps.entries()) {
-        const { manifest, before, features } = step
+        const { manifest, from, before, features } = step
         const app = state.apps[index]
         if (!app) continue
         current = app
         app.status = 'running'
         const settings = await this.#connect(step)
-        // Before the app exists: its data must never outlive the secrets it was created with.
-        this.#records.save(manifest.id, { requested: manifest.id === id, settings })
+        // Before the app changes: its data must never outlive the secrets it was created with. Those
+        // that this version does not use stay too, for the previous one or for a next one.
+        this.#records.save(manifest.id, {
+          requested: from ? (before?.requested ?? true) : manifest.id === id,
+          settings: { ...before?.settings, ...settings },
+          features,
+        })
+        const installation = this.#installationOf(manifest, settings, features)
+        if (from) {
+          // If it fails, or if another one does, `#restoreAll` finds it.
+          await this.#engine.update(installation, watch(app))
+          app.status = 'done'
+          continue
+        }
         const forget = () => {
           if (before) this.#records.save(manifest.id, before)
           else this.#records.remove(manifest.id)
         }
-        await this.#engine
-          .install(
-            { ...this.#catalog.release(manifest), settings, features },
-            {
-              onStage: (stage) => {
-                app.stage = stage
-              },
-              onLine: (line) => {
-                lines += 1
-                state.log.push({ id: lines, app: manifest.name, line })
-                if (state.log.length > LOG_LINES) state.log.shift()
-              },
-            },
-          )
-          .catch(async (error: unknown) => {
-            // The engine may have lost its voice and not its work: keep the secrets then.
-            if (error instanceof Refusal && error.reason === 'engine-failed') {
-              forget()
-              await this.#disconnect(manifest)
-            }
-            throw error
-          })
+        await this.#engine.install(installation, watch(app)).catch(async (error: unknown) => {
+          // The engine may have lost its voice and not its work: keep the secrets then.
+          if (error instanceof Refusal && error.reason === 'engine-failed') {
+            forget()
+            await this.#disconnect(manifest)
+          }
+          throw error
+        })
         app.status = 'done'
         undo.unshift(async () => {
           await this.#disconnect(manifest)
@@ -258,14 +319,85 @@ export class InstalledApps {
           app.status = 'removed'
         })
       }
+      if (steps.some(({ from }) => from)) await this.#engine.finish()
       state.status = 'done'
     } catch (error) {
       this.#onError(error)
       if (current) current.status = 'failed'
       state.error = error instanceof Error ? error.message : String(error)
+      // Before the new apps go: the versions that need them would keep them here.
+      await this.#restoreAll(state).catch(this.#onError)
       for (const step of undo) await step().catch(this.#onError)
       state.status = 'failed'
     }
+  }
+
+  #installationOf(manifest: Manifest, settings: Settings, features: string[]) {
+    const known = new Set(manifest.features.map((feature) => feature.id))
+    return {
+      ...this.#catalog.release(manifest),
+      settings,
+      features: features.filter((feature) => known.has(feature)),
+    }
+  }
+
+  /** The engine may be starting again, and an update it left must not wait for someone to notice. */
+  async #patientList(): Promise<EngineApp[]> {
+    for (let left = ENGINE_TRIES; ; left -= 1) {
+      try {
+        return await this.#engine.list()
+      } catch (error) {
+        const away = error instanceof Refusal && error.reason === 'engine-unreachable'
+        if (!away || left === 0) throw error
+        await sleep(ENGINE_PAUSE)
+      }
+    }
+  }
+
+  /** Puts back every app whose update is not finished. Tries them all before it complains. */
+  async #restoreAll(state?: InstallationState): Promise<void> {
+    const unfinished = (await this.#patientList()).flatMap(({ id, previous }) =>
+      previous === null ? [] : [this.#catalog.manifest(id, previous)],
+    )
+    const failures = new Map<string, unknown>()
+    for (const manifest of inOrder(unfinished)) {
+      const app = state?.apps.find(({ id }) => id === manifest.id)
+      try {
+        await this.#restore(manifest, app && state && watcherOf(state)(app))
+      } catch (error) {
+        failures.set(manifest.id, error)
+      }
+    }
+    for (const app of state?.apps ?? []) {
+      // The one that failed before anything changed is as it was too.
+      if (app.from === null || app.status === 'waiting') continue
+      app.status = failures.has(app.id) ? 'failed' : 'restored'
+    }
+    const [first, ...others] = failures.values()
+    for (const error of others) this.#onError(error)
+    if (first !== undefined) throw first
+  }
+
+  async #restore(manifest: Manifest, watcher: Watcher = SILENT): Promise<void> {
+    const { id, name, auth } = manifest
+    const record = await this.#records.find(id)
+    if (!record) throw new Error(`Nothing is known of ${id}`)
+    // Every value it had is there, the ones that were worked out included.
+    const settings = Object.fromEntries(
+      manifest.settings.map(({ key }) => [key, record.settings[key] ?? '']),
+    )
+    // The new version may have changed how it signs people in. Without Coreloom Auth, the rest is
+    // still worth putting back.
+    if (auth) {
+      const url = urlOf(id, this.#port)
+      await this.#engine.declare({ id, name, url, ...auth }).catch(this.#onError)
+    }
+    await this.#engine.restore(this.#installationOf(manifest, settings, record.features), watcher)
+  }
+
+  /** Undoes the updates that something interrupted: the engine, the Hub, or a power cut. */
+  recover(): Promise<void> {
+    return this.#alone(() => this.#restoreAll())
   }
 
   /** Declares an app to Coreloom Auth, which is there by then, and gives its settings the result. */

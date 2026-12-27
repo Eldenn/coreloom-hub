@@ -107,6 +107,9 @@ docker compose --project-directory "$installed" up --detach --wait --force-recre
 "$cli" hub start
 node scripts/test-apps.mjs check
 
+step "Update an app, and put back one that does not start"
+node scripts/test-apps.mjs update
+
 step "Uninstall the apps"
 if "$cli" hub uninstall; then
   echo "The Hub left with apps still installed." >&2
@@ -115,6 +118,10 @@ fi
 node scripts/test-apps.mjs uninstall
 
 if [ -n "${KEEP:-}" ]; then
+  # The same Hub, once a new version of the test app is out: see apps/web/e2e/update.spec.ts.
+  node scripts/test-apps.mjs catalog "$work/catalog" 1.1.0
+  printf 'FROM coreloom-hub-test:0.0.2-test\nCOPY . /app/catalog\n' |
+    docker build --quiet --file - --tag coreloom-hub-test:next "$work/catalog"
   step "The Hub stays at $hub"
   exit
 fi

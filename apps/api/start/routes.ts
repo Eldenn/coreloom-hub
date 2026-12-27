@@ -27,6 +27,7 @@ router
         router.post('/apps/:id/installation', [InstallationController, 'store'])
         router.post('/apps/:id/start', [AppsController, 'start'])
         router.post('/apps/:id/stop', [AppsController, 'stop'])
+        router.post('/recovery', [InstallationController, 'recover'])
         router.delete('/apps/:id', [AppsController, 'destroy'])
         router.get('/account', [AccountController, 'show'])
         router.put('/account', [AccountController, 'update'])

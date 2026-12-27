@@ -10,6 +10,7 @@ const STATUS = {
   busy: 409,
   'not-ready': 409,
   required: 409,
+  unfinished: 409,
   'missing-setting': 422,
   'weak-password': 422,
   'engine-failed': 502,

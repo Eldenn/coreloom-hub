@@ -21,6 +21,8 @@ const MIGRATIONS = [
      email TEXT NOT NULL,
      client TEXT NOT NULL
    ) STRICT;`,
+  // The optional parts of an app, to start them again with its next version.
+  `ALTER TABLE apps ADD COLUMN features TEXT NOT NULL DEFAULT '[]';`,
 ]
 
 /** The Hub's own data, in one file. The `coreloom` command writes to it too, from its own process. */

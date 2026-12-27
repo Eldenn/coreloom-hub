@@ -1,8 +1,9 @@
 import { useSuspenseQuery } from '@tanstack/react-query'
 import { createFileRoute, Link } from '@tanstack/react-router'
-import { PackageOpen } from 'lucide-react'
+import { ArrowUp, PackageOpen } from 'lucide-react'
 import { AccountPrompt } from '@/components/account-prompt'
 import { AppStatus } from '@/components/apps/app-status'
+import { Interrupted } from '@/components/apps/interrupted'
 import { MessagePage } from '@/components/message-page'
 import { Page } from '@/components/page'
 import { Button } from '@/components/ui/button'
@@ -38,6 +39,7 @@ function MyApps() {
   return (
     <Page title={t.title}>
       <AccountPrompt />
+      <Interrupted apps={installed} />
       <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {installed.map((app) => (
           <li key={app.id}>
@@ -51,8 +53,20 @@ function MyApps() {
                   <AppStatus running={app.installed.running} />
                 </CardAction>
               </CardHeader>
-              <CardFooter className="mt-auto justify-between">
-                <span>{messages.version(app.installed.version)}</span>
+              <CardFooter className="mt-auto flex-wrap justify-between gap-y-2">
+                {app.installed.update && !app.installed.unfinished ? (
+                  <Link
+                    to="/install/$id"
+                    params={{ id: app.id }}
+                    aria-label={t.updateName(app.name, app.installed.update)}
+                    className="inline-flex items-center gap-1 text-primary-text underline"
+                  >
+                    <ArrowUp aria-hidden="true" className="size-4" />
+                    {t.update(app.installed.update)}
+                  </Link>
+                ) : (
+                  <span>{messages.version(app.installed.version)}</span>
+                )}
                 <span className="flex gap-2">
                   <Button asChild variant="ghost" size="sm">
                     <Link

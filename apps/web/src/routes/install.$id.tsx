@@ -35,11 +35,12 @@ function InstallPage() {
 function Install({ app }: { app: App }) {
   const { messages } = useAppI18n()
   const { plan: t } = messages
+  const title = app.installed ? t.updateTitle(app.name) : t.title(app.name)
   // Always what is true now: another tab may have installed something.
   const { data: plan, error } = useQuery({ ...planQuery(app.id), gcTime: 0 })
   if (error) {
     return (
-      <Page title={t.title(app.name)}>
+      <Page title={title}>
         <ErrorAlert error={error} />
       </Page>
     )
@@ -50,7 +51,7 @@ function Install({ app }: { app: App }) {
       <MessagePage
         icon={CircleCheck}
         title={t.installedTitle(app.name)}
-        description={app.installed?.url ?? ''}
+        description={messages.version(app.installed?.version ?? app.version)}
       >
         <Button asChild variant="outline">
           <Link to="/apps/$id" params={{ id: app.id }}>
@@ -61,16 +62,14 @@ function Install({ app }: { app: App }) {
     )
   }
   return (
-    <Page title={t.title(app.name)}>
+    <Page title={title}>
       {plan.status === 'ready' ? (
         <PlanForm app={app} plan={plan} />
       ) : (
         <Alert variant="warning">
           <AlertTitle>{t.blockedTitle(app.name)}</AlertTitle>
           <AlertDescription>
-            {plan.status === 'needs-update' ? (
-              <p>{t.needsUpdate(messages.list(plan.apps.map(({ name }) => name)))}</p>
-            ) : plan.requirements.length === 0 ? (
+            {plan.requirements.length === 0 ? (
               <p>{t.noVersion(plan.app.name)}</p>
             ) : (
               <>

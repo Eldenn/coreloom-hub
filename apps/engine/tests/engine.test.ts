@@ -186,14 +186,111 @@ describe('install', () => {
   })
 })
 
+describe('update', () => {
+  const NEXT = app('coreloom-auth', { version: '1.1.0' })
+  /** The volumes there are, by the label that finds them. */
+  let volumes: Record<string, string[]>
+  const LIST = 'volume ls --quiet --filter label='
+  const COPIES = 'coreloom.copy=coreloom-auth'
+
+  async function installed(checkHealth?: () => Promise<void>): Promise<Engine> {
+    const engine = engineWith(checkHealth)
+    await install(engine, AUTH)
+    volumes = { 'com.docker.compose.project=coreloom-auth': ['coreloom-auth_data'] }
+    answers = (call) => {
+      if (call.startsWith('volume create')) volumes[COPIES] = [call.split(' ').at(-1) ?? '']
+      if (call.startsWith('inspect --format {{.Config.Image}}')) return 'engine-image'
+      return call.startsWith(LIST) ? (volumes[call.slice(LIST.length)] ?? []).join('\n') : undefined
+    }
+    calls = []
+    return engine
+  }
+  const update = (engine: Engine, request = NEXT) => engine.update(request, () => {})
+  const at = (part: string) => calls.findIndex((call) => call.includes(part))
+  const copied = (from: string, to: string) => at(`--volume ${from}:/from:ro --volume ${to}:/to`)
+  const DATA = 'coreloom-auth_data'
+
+  test('copies the data of the stopped app before the new version touches it', async () => {
+    const engine = await installed()
+    await update(engine)
+    expect(at(' pull')).toBeLessThan(at(' stop'))
+    expect(at(' stop')).toBeLessThan(copied(DATA, `${DATA}.before-update`))
+    expect(copied(DATA, `${DATA}.before-update`)).toBeGreaterThan(0)
+    expect(copied(DATA, `${DATA}.before-update`)).toBeLessThan(at('up --no-start'))
+    expect(await engine.list()).toMatchObject([{ version: '1.1.0', previous: '1.0.0' }])
+    await expect(engine.start('coreloom-auth')).rejects.toThrow('is not finished')
+    await expect(engine.uninstall('coreloom-auth', { data: false })).rejects.toThrow(Refusal)
+
+    volumes['coreloom.copy'] = [`${DATA}.before-update`]
+    await engine.finish()
+    expect(calls.at(-1)).toBe(`volume rm ${DATA}.before-update`)
+    expect(await engine.list()).toMatchObject([{ version: '1.1.0', previous: null }])
+  })
+
+  test('puts everything back, even after a restart of the engine', async () => {
+    let healthy = true
+    const engine = await installed(async () => {
+      if (!healthy) throw new Error('no answer')
+    })
+    healthy = false
+    await expect(update(engine)).rejects.toThrow('no answer')
+    expect(await engine.list()).toMatchObject([{ version: '1.0.0', previous: '1.0.0' }])
+
+    const other = engineWith()
+    await other.reconcile()
+    expect(calls).not.toContain(`volume rm ${DATA}.before-update`)
+    volumes['com.docker.compose.project=coreloom-auth']?.push('coreloom-auth_brought')
+    calls = []
+    await other.restore(AUTH, () => {})
+    expect(at(' stop')).toBeLessThan(copied(`${DATA}.before-update`, DATA))
+    expect(copied(`${DATA}.before-update`, DATA)).toBeLessThan(at('up --no-start'))
+    expect(calls).toContain('volume rm coreloom-auth_brought')
+    expect(calls).not.toContain(`volume rm ${DATA}`)
+    expect(calls.at(-1)).toBe(`volume rm ${DATA}.before-update`)
+    expect(await other.list()).toMatchObject([{ version: '1.0.0', previous: null }])
+    await expect(other.restore(AUTH, () => {})).rejects.toThrow('no update to undo')
+  })
+
+  test('never puts back a copy that is not whole', async () => {
+    const engine = await installed()
+    const usual = answers
+    answers = (call) => (call.startsWith('run ') ? new Error('disk full') : usual(call))
+    await expect(update(engine)).rejects.toThrow('disk full')
+    expect(calls.join()).not.toContain('up --no-start')
+    answers = usual
+    calls = []
+    await engine.restore(AUTH, () => {})
+    expect(calls.filter((call) => call.startsWith('run '))).toEqual([])
+    expect(calls.join()).not.toContain(`volume rm ${DATA},`)
+  })
+
+  test('changes nothing when the new version cannot be downloaded', async () => {
+    const engine = await installed()
+    const usual = answers
+    answers = (call) => (call.includes(' pull') ? new Error('no network') : usual(call))
+    await expect(update(engine)).rejects.toThrow('no network')
+    expect(calls.join()).not.toContain(' stop')
+    expect(await engine.list()).toMatchObject([{ version: '1.0.0', previous: null }])
+  })
+
+  test('refuses to go back, or to begin twice', async () => {
+    const engine = await installed()
+    await expect(update(engine, AUTH)).rejects.toThrow('cannot be updated to 1.0.0')
+    await expect(update(engine, app('coreloom-other'))).rejects.toThrow('is not installed')
+    await update(engine)
+    const again = app('coreloom-auth', { version: '1.2.0' })
+    await expect(update(engine, again)).rejects.toThrow('is not finished')
+  })
+})
+
 test('says which apps run', async () => {
   const engine = engineWith()
   await install(engine, AUTH)
   await install(engine, CREW)
   answers = (call) => (call.startsWith('ps --filter') ? 'coreloom-auth\nsomething-else' : undefined)
   expect(await engine.list()).toEqual([
-    { id: 'coreloom-auth', version: '1.0.0', running: true },
-    { id: 'coreloom-crew', version: '1.0.0', running: false },
+    { id: 'coreloom-auth', version: '1.0.0', running: true, previous: null },
+    { id: 'coreloom-crew', version: '1.0.0', running: false, previous: null },
   ])
 })
 
@@ -206,9 +303,9 @@ describe('uninstall', () => {
       'coreloom-auth is required by coreloom-crew',
     )
     await engine.uninstall('coreloom-crew', { data: false })
-    expect(calls.at(-1)).toBe('compose --project-name coreloom-crew down --remove-orphans')
+    expect(calls).toContain('compose --project-name coreloom-crew down --remove-orphans')
     await engine.uninstall('coreloom-auth', { data: true })
-    expect(calls.at(-1)).toMatch(/--volumes$/)
+    expect(calls).toContain('compose --project-name coreloom-auth down --remove-orphans --volumes')
     expect(await engine.list()).toEqual([])
   })
 

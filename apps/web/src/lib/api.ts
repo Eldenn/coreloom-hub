@@ -10,6 +10,7 @@ const REASONS = [
   'busy',
   'not-ready',
   'required',
+  'unfinished',
   'missing-setting',
   'weak-password',
   'engine-failed',
@@ -64,6 +65,8 @@ const appOutput = named.extend({
     .object({
       version: z.string(),
       running: z.boolean(),
+      update: z.string().nullable(),
+      unfinished: z.boolean(),
       url: z.string(),
       requiredBy: z.array(named),
       unusedWithout: z.array(named),
@@ -72,7 +75,6 @@ const appOutput = named.extend({
 })
 const planOutput = z.discriminatedUnion('status', [
   z.object({ status: z.literal('installed') }),
-  z.object({ status: z.literal('needs-update'), apps: z.array(named) }),
   z.object({
     status: z.literal('conflict'),
     app: named,
@@ -83,6 +85,7 @@ const planOutput = z.discriminatedUnion('status', [
     apps: z.array(
       named.extend({
         version: z.string(),
+        from: z.string().nullable(),
         resources,
         settings: z.array(
           z.object({
@@ -101,13 +104,15 @@ const installationOutput = z.object({
   installation: z
     .object({
       app: named.extend({ url: z.string() }),
+      action: z.enum(['install', 'update']),
       status: z.enum(['running', 'done', 'failed']),
       error: z.string().nullable(),
       apps: z.array(
         named.extend({
           version: z.string(),
-          status: z.enum(['waiting', 'running', 'done', 'failed', 'removed']),
-          stage: z.enum(['download', 'create', 'start', 'check']).nullable(),
+          from: z.string().nullable(),
+          status: z.enum(['waiting', 'running', 'done', 'failed', 'removed', 'restored']),
+          stage: z.enum(['download', 'backup', 'create', 'start', 'check', 'restore']).nullable(),
         }),
       ),
       log: z.array(z.object({ id: z.number(), app: z.string(), line: z.string() })),
@@ -163,6 +168,8 @@ export const saveAccount = (person: { email: string; password: string; name: str
   call('PUT', '/account', person)
 export const installApp = async (id: string, apps: Choices) =>
   installationOutput.parse(await call('POST', `/apps/${id}/installation`, { apps })).installation
+/** Puts back the apps whose update was interrupted. */
+export const recover = () => call('POST', '/recovery')
 export const startApp = (id: string) => call('POST', `/apps/${id}/start`)
 export const stopApp = (id: string) => call('POST', `/apps/${id}/stop`)
 export const uninstallApp = (id: string, options: { data: boolean; unused: boolean }) =>

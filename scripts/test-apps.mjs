@@ -1,6 +1,7 @@
 // Asks an installed engine for two small apps, then signs in from one to the other. This is what the
 // whole Hub rests on: one address that means the same thing in a browser and in a container.
-// Usage: node scripts/test-apps.mjs install | check | catalog <folder> | sign-in | uninstall
+// Usage: node scripts/test-apps.mjs install | check | catalog <folder> [version] | sign-in |
+// update | uninstall
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import { once } from 'node:events'
@@ -50,11 +51,11 @@ function image() {
   return digests[0].replace(/^.*@/, `${IMAGE}@`)
 }
 
-function app(id, { requires = {}, auth, settings, environment }) {
+function app(id, { version = '1.0.0', mark = '.', requires = {}, auth, settings, environment }) {
   const script = readFileSync(new URL(`./apps/${id}.mjs`, import.meta.url), 'utf8')
   const description = { en: id, fr: id }
   const manifest = {
-    ...{ schema: 1, id: `coreloom-${id}`, name: id, description, version: '1.0.0', requires },
+    ...{ schema: 1, id: `coreloom-${id}`, name: id, description, version, requires },
     resources: { memory: '64MB', disk: '1MB' },
     web: { service: 'web', port: 3000 },
     health: '/health',
@@ -70,7 +71,7 @@ function app(id, { requires = {}, auth, settings, environment }) {
       // Leaves a mark in the volume, and stops: the web service must wait for it.
       setup: {
         ...node,
-        command: ["await (await import('node:fs/promises')).appendFile('/data/setups', '.')"],
+        command: [`await (await import('node:fs/promises')).appendFile('/data/setups', '${mark}')`],
         volumes: ['data:/data'],
       },
       web: {
@@ -86,8 +87,9 @@ function app(id, { requires = {}, auth, settings, environment }) {
   return { manifest: JSON.stringify(manifest), compose: JSON.stringify(compose) }
 }
 
-const auth = () => ({
+const auth = (version) => ({
   ...app('auth', {
+    version,
     settings: [
       { key: 'APP_URL', type: 'derived', from: 'app.url' },
       { key: 'CLIENT_SECRET', type: 'generated' },
@@ -97,8 +99,9 @@ const auth = () => ({
   settings: { APP_URL: address('auth'), CLIENT_SECRET: 'the-secret-of-notes' },
 })
 
-const notes = (secret = 'the-secret-of-notes') => ({
+const notes = ({ version, mark } = {}) => ({
   ...app('notes', {
+    ...{ version, mark },
     requires: { 'coreloom-auth': '^1.0.0' },
     auth: true,
     settings: [
@@ -121,13 +124,16 @@ const notes = (secret = 'the-secret-of-notes') => ({
       APP_URL: address('notes'),
       ISSUER: `${address('auth')}/oidc`,
       CLIENT_ID: 'notes',
-      CLIENT_SECRET: secret,
+      CLIENT_SECRET: 'the-secret-of-notes',
       GREETING,
     },
   },
 })
 
 const install = (app) => engine('POST', '/apps', app).events.at(-1)
+const update = (app) => engine('POST', '/updates', app).events.at(-1)
+const restore = (app) => engine('POST', '/updates/restore', app).events.at(-1)
+const DONE = { type: 'done' }
 
 /** Follows redirections, and goes to this machine for any *.localhost, like a browser. */
 async function visit(url) {
@@ -142,6 +148,8 @@ async function visit(url) {
 }
 const get = async (url) => JSON.parse((await visit(url)).body)
 
+const inspect = (container) =>
+  docker(['inspect', '--format', '{{.State.Health.Status}}', container])
 const filesOf = (kind, id) =>
   docker([kind, 'ls', '--quiet', '--filter', `label=com.docker.compose.project=${id}`])
 
@@ -157,18 +165,21 @@ async function signIn() {
 }
 
 async function check() {
-  assert.deepEqual(engine('GET', '/apps').events[0], [
-    { id: 'coreloom-auth', version: '1.0.0', running: true },
-    { id: 'coreloom-notes', version: '1.0.0', running: true },
-  ])
+  assert.deepEqual(
+    engine('GET', '/apps').events[0].map(({ id, running, previous }) => [id, running, previous]),
+    [
+      ['coreloom-auth', true, null],
+      ['coreloom-notes', true, null],
+    ],
+  )
   await signIn()
 }
 
 const steps = {
   /** Adds the app to a catalog, for a Hub to offer it with the real Coreloom Auth. */
-  catalog(folder) {
-    const { manifest, compose } = notes()
-    const release = `${folder}/coreloom-notes/1.0.0`
+  catalog(folder, version = '1.0.0') {
+    const { manifest, compose } = notes({ version, mark: `${version} ` })
+    const release = `${folder}/coreloom-notes/${version}`
     mkdirSync(release, { recursive: true })
     writeFileSync(`${release}/coreloom.yaml`, manifest)
     writeFileSync(`${release}/compose.yaml`, compose)
@@ -219,6 +230,37 @@ const steps = {
   // Without the engine, which stops with the Hub.
   'sign-in': signIn,
 
+  async update() {
+    const marks = () => docker(['exec', 'coreloom-notes-web-1', 'cat', '/data/setups'])
+    const copies = () => docker(['volume', 'ls', '--quiet', '--filter', 'label=coreloom.copy'])
+    const stateOfNotes = () => engine('GET', '/apps').events[0][1]
+    const before = marks()
+
+    // A new version that fills the data with its own, and then does not start.
+    const broken = notes({ version: '1.1.0', mark: 'broken' })
+    broken.settings.ISSUER = `${address('nowhere')}/oidc`
+    assert.equal(update(broken).type, 'error')
+    assert.deepEqual([stateOfNotes().version, stateOfNotes().previous], ['1.0.0', '1.0.0'])
+    assert.equal(engine('POST', '/apps/coreloom-notes/start').status, 409)
+    // As after a power cut: the engine has to find what it left.
+    docker(['restart', 'coreloom-hub-engine-1'])
+    while (inspect('coreloom-hub-engine-1') !== 'healthy') await sleep(500)
+    assert.deepEqual(restore(notes()), DONE)
+    assert.equal(marks(), `${before}.`)
+    assert.equal(copies(), '')
+    await check()
+
+    assert.deepEqual(update(notes({ version: '1.1.0', mark: '+' })), DONE)
+    assert.equal(marks(), `${before}.+`)
+    assert.notEqual(copies(), '')
+    // The app the others need, while they are there.
+    assert.deepEqual(update(auth('1.1.0')), DONE)
+    assert.equal(engine('POST', '/updates/finish').status, 200)
+    assert.equal(copies(), '')
+    assert.deepEqual([stateOfNotes().version, stateOfNotes().previous], ['1.1.0', null])
+    await check()
+  },
+
   async uninstall() {
     const refused = engine('DELETE', '/apps/coreloom-auth')
     assert.equal(refused.status, 409)
@@ -249,6 +291,8 @@ const steps = {
 
 const [step, ...args] = process.argv.slice(2)
 if (!Object.hasOwn(steps, step))
-  throw new Error('Usage: test-apps.mjs install | check | catalog <folder> | sign-in | uninstall')
+  throw new Error(
+    'Usage: test-apps.mjs install | check | catalog <folder> [version] | sign-in | update | uninstall',
+  )
 await steps[step](...args)
 console.log(`${step}: ok`)
