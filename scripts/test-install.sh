@@ -45,7 +45,7 @@ finish() {
   fi
   if [ "$status" -ne 0 ] || [ -z "${KEEP:-}" ]; then
     # The Hub first: Traefik is in the networks of the apps.
-    for project in coreloom-hub coreloom-notes coreloom-auth; do
+    for project in coreloom-hub coreloom-notes coreloom-uml coreloom-auth; do
       docker compose --project-name "$project" down --volumes || true
     done
     rm -rf "$work"
