@@ -1,0 +1,21 @@
+# What Coreloom Hub reads to install Coreloom Crew. scripts/render-release.sh fills in the version.
+schema: 1
+id: coreloom-crew
+name: Coreloom Crew
+description:
+  en: Projects and tasks, for you and later for your teams of agents.
+  fr: Des projets et des tâches, pour vous puis pour vos équipes d’agents.
+version: 0.3.0
+requires: { coreloom-auth: ^1.0.0 }
+resources: { memory: 512MB, disk: 1GB }
+web: { service: web, port: 3333 }
+health: /api/health
+auth: { callback: /auth/callback, backchannelLogout: /auth/backchannel-logout }
+settings:
+  - { key: APP_URL, type: derived, from: app.url }
+  - { key: OIDC_ISSUER, type: derived, from: auth.issuer }
+  - { key: OIDC_CLIENT_ID, type: derived, from: auth.client-id }
+  - { key: OIDC_CLIENT_SECRET, type: derived, from: auth.client-secret }
+  - { key: APP_KEY, type: generated }
+  - { key: DB_PASSWORD, type: generated }
+backup: { databases: [postgres] }
